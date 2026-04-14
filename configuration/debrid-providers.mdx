@@ -1,0 +1,108 @@
+---
+title: "Connecting Debrid Providers: Find and Enter API Keys"
+description: "Connect RDT Client to Real-Debrid, AllDebrid, Premiumize, TorBox, or DebridLink by entering your provider's API key in the Settings panel."
+---
+
+Debrid providers are premium services that cache torrents on their servers and let you download the resulting files at full speed over HTTP. Because RDT Client offloads all torrent handling to the provider, **a paid subscription is required** — free tiers are either not supported or severely limited. Once connected, RDT Client polls your provider account for torrent status and downloads the files to your host automatically.
+
+<Note>
+  Only one provider can be active at a time. Switching providers will use the new provider for all subsequent torrents. Existing downloads are not migrated.
+</Note>
+
+## Supported providers
+
+<CardGroup cols={2}>
+  <Card title="Real-Debrid" icon="cloud-arrow-down" href="https://real-debrid.com/?id=1348683">
+    The most widely used provider. Supports torrent downloads and symlink mode. Does not support usenet (NZB) downloads.
+  </Card>
+
+  <Card title="AllDebrid" icon="cloud-arrow-down" href="https://alldebrid.com/?uid=2v91l">
+    Full torrent download support. Supports symlink mode. Does not support usenet (NZB) downloads.
+  </Card>
+
+  <Card title="Premiumize" icon="cloud-arrow-down" href="https://www.premiumize.me/">
+    Full torrent download support. Does not support symlink mode or usenet (NZB) downloads.
+  </Card>
+
+  <Card title="TorBox" icon="cloud-arrow-down" href="https://torbox.app/subscription?referral=3d25018e-f30d-4c4b-a714-48c04bc76765">
+    Supports torrent downloads, symlink mode, **and usenet (NZB) downloads**. TorBox is the only provider with NZB support. Also supports zipped bulk downloads.
+  </Card>
+
+  <Card title="DebridLink" icon="cloud-arrow-down" href="https://debrid-link.fr/id/6duif">
+    Full torrent download support. Supports symlink mode. Does not support usenet (NZB) downloads.
+  </Card>
+</CardGroup>
+
+### Feature matrix
+
+| Provider | Torrents | Usenet (NZB) | Symlink mode | Zipped downloads |
+|---|---|---|---|---|
+| Real-Debrid | Yes | No | Yes | No |
+| AllDebrid | Yes | No | Yes | No |
+| Premiumize | Yes | No | No | No |
+| TorBox | Yes | **Yes** | Yes | Yes |
+| DebridLink | Yes | No | Yes | No |
+
+<Note>
+  NZB / usenet support is exclusive to TorBox. If you need to add downloads from `.nzb` files, TorBox is the only supported provider.
+</Note>
+
+## Finding your API key
+
+Each provider exposes its API key from a different location in the account settings. Use the links below to go directly to the key page for your provider.
+
+<AccordionGroup>
+  <Accordion title="Real-Debrid">
+    Log in to your Real-Debrid account and visit:
+
+    **[https://real-debrid.com/apitoken](https://real-debrid.com/apitoken)**
+
+    Your API token is displayed on that page. Copy the full string.
+  </Accordion>
+
+  <Accordion title="AllDebrid">
+    Log in to your AllDebrid account and visit:
+
+    **[https://alldebrid.com/apikeys/](https://alldebrid.com/apikeys/)**
+
+    Create a new API key or copy an existing one.
+  </Accordion>
+
+  <Accordion title="Premiumize">
+    Log in to your Premiumize account and visit:
+
+    **[https://www.premiumize.me/account/](https://www.premiumize.me/account/)**
+
+    Your API key is shown in the account details section.
+  </Accordion>
+
+  <Accordion title="TorBox">
+    Log in to your TorBox account and visit:
+
+    **[https://torbox.app/settings/](https://torbox.app/settings/)**
+
+    Find the API key in the API section of your settings page.
+  </Accordion>
+
+  <Accordion title="DebridLink">
+    Log in to your DebridLink account and visit:
+
+    **[https://debrid-link.com/webapp/apikey](https://debrid-link.com/webapp/apikey)**
+
+    Copy the API key shown on that page.
+  </Accordion>
+</AccordionGroup>
+
+## Entering the API key in Settings
+
+1. Open RDT Client and click **Settings** in the top navigation bar.
+2. Scroll to the **Provider** section.
+3. Select your provider from the **Provider** dropdown.
+4. Paste your API key into the **API Key** field.
+5. Click **Save**.
+
+RDT Client will immediately begin using the new provider for all torrent and download operations.
+
+<Warning>
+  Changing the provider does not remove existing torrents from your previous provider's account. Clean up your old provider account manually if needed.
+</Warning>

@@ -1,0 +1,298 @@
+---
+title: "Add Torrents via File Upload, Magnet, or NZB Link"
+description: "Add new torrents to RDT Client via .torrent file upload, magnet link, NZB file, or NZB URL — with per-torrent download configuration options."
+---
+
+RDT Client accepts torrents in four forms: `.torrent` file upload, magnet link, NZB file upload, or NZB URL. NZB support requires the TorBox debrid provider. Every upload endpoint accepts an optional `torrent` configuration object that controls how files are selected and downloaded.
+
+## Torrent configuration object
+
+All upload endpoints accept a `torrent` field that configures per-torrent behavior. The fields below can be set at upload time and later updated via [`PUT /Api/Torrents/Update`](/api/torrents/manage#put-apitorrentsupdate).
+
+<ParamField body="category" type="string">
+  Category label for this torrent. Used to route completed downloads to a category-specific directory if category paths are configured in settings.
+</ParamField>
+
+<ParamField body="downloadAction" type="integer">
+  Which files to select for download. Values: `0` = Download All Files, `1` = Download Available Files Only, `2` = Manually Select Files. Defaults to the global setting.
+</ParamField>
+
+<ParamField body="finishedAction" type="integer">
+  Action to take after all downloads complete. Values: `0` = No Action, `1` = Remove from Client and Provider, `2` = Remove from Provider only, `3` = Remove from Client only.
+</ParamField>
+
+<ParamField body="finishedActionDelay" type="integer">
+  Minutes to wait after completion before executing `finishedAction`.
+</ParamField>
+
+<ParamField body="hostDownloadAction" type="integer">
+  Whether to download files to the local machine. Values: `0` = Download to Host, `1` = Do Not Download to Host.
+</ParamField>
+
+<ParamField body="downloadMinSize" type="integer">
+  Minimum file size in megabytes. Files smaller than this value are skipped during download.
+</ParamField>
+
+<ParamField body="includeRegex" type="string">
+  Regular expression pattern. Only files whose names match this pattern are downloaded. Takes precedence over `excludeRegex` when both are set.
+</ParamField>
+
+<ParamField body="excludeRegex" type="string">
+  Regular expression pattern. Files whose names match this pattern are skipped.
+</ParamField>
+
+<ParamField body="downloadClient" type="integer">
+  Download client to use for fetching files to the host. Values: `0` = Bezzad, `1` = Aria2c, `2` = Symlink, `3` = Synology DownloadStation.
+</ParamField>
+
+<ParamField body="downloadRetryAttempts" type="integer">
+  Maximum retry attempts for a failed individual file download.
+</ParamField>
+
+<ParamField body="torrentRetryAttempts" type="integer">
+  Maximum retry attempts for the full torrent process.
+</ParamField>
+
+<ParamField body="deleteOnError" type="integer">
+  If non-zero, the torrent is automatically deleted after being in an error state for this many minutes. `0` disables automatic deletion.
+</ParamField>
+
+<ParamField body="lifetime" type="integer">
+  Maximum number of minutes to keep the torrent before it is marked as errored. `0` means no automatic deletion.
+</ParamField>
+
+---
+
+## POST /Api/Torrents/UploadFile
+
+Adds a torrent by uploading a `.torrent` file. The torrent is forwarded to the configured debrid provider and queued for processing.
+
+**Content-Type:** `multipart/form-data`
+
+**Authentication:** Required
+
+<ParamField body="file" type="file" required>
+  The `.torrent` file to upload.
+</ParamField>
+
+<ParamField body="formData" type="JSON string" required>
+  A JSON-encoded string containing a `torrent` key with the [torrent configuration object](#torrent-configuration-object).
+</ParamField>
+
+**Response:** `200 OK` on success
+
+**Error:** `400 Bad Request` if the file is missing, empty, or the `torrent` configuration is absent.
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/UploadFile \
+  -H "Cookie: your-session-cookie" \
+  -F "file=@/path/to/your.torrent" \
+  -F 'formData={"torrent":{"category":"movies","downloadAction":0,"finishedAction":1}}'
+```
+
+---
+
+## POST /Api/Torrents/UploadMagnet
+
+Adds a torrent via a magnet link.
+
+**Content-Type:** `application/json`
+
+**Authentication:** Required
+
+<ParamField body="magnetLink" type="string" required>
+  The full magnet URI, beginning with `magnet:?xt=`.
+</ParamField>
+
+<ParamField body="torrent" type="object" required>
+  Torrent configuration object. See the [torrent configuration object](#torrent-configuration-object) section for all available fields.
+</ParamField>
+
+**Response:** `200 OK` on success
+
+**Error:** `400 Bad Request` if `magnetLink` is absent or empty, or if the `torrent` object is missing.
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/UploadMagnet \
+  -H "Cookie: your-session-cookie" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "magnetLink": "magnet:?xt=urn:btih:abc123&dn=example",
+    "torrent": {
+      "category": "tv",
+      "downloadAction": 0,
+      "finishedAction": 0
+    }
+  }'
+```
+
+---
+
+## POST /Api/Torrents/UploadNzbFile
+
+Adds a usenet download by uploading an `.nzb` file.
+
+<Warning>
+  This endpoint requires the **TorBox** debrid provider. It is not available when using Real-Debrid or other providers.
+</Warning>
+
+**Content-Type:** `multipart/form-data`
+
+**Authentication:** Required
+
+<ParamField body="file" type="file" required>
+  The `.nzb` file to upload. The filename is used as the display name if no `rdName` is provided in the torrent configuration.
+</ParamField>
+
+<ParamField body="formData" type="JSON string" required>
+  A JSON-encoded string containing a `torrent` key with the [torrent configuration object](#torrent-configuration-object).
+</ParamField>
+
+**Response:** `200 OK` on success
+
+**Error:** `400 Bad Request` if the file is missing, empty, or the `torrent` configuration is absent.
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/UploadNzbFile \
+  -H "Cookie: your-session-cookie" \
+  -F "file=@/path/to/your.nzb" \
+  -F 'formData={"torrent":{"category":"usenet","downloadAction":0}}'
+```
+
+---
+
+## POST /Api/Torrents/UploadNzbLink
+
+Adds a usenet download by providing an NZB URL that RDT Client will fetch from.
+
+<Warning>
+  This endpoint requires the **TorBox** debrid provider.
+</Warning>
+
+**Content-Type:** `application/json`
+
+**Authentication:** Required
+
+<ParamField body="nzbLink" type="string" required>
+  The URL of the NZB file to retrieve.
+</ParamField>
+
+<ParamField body="torrent" type="object" required>
+  Torrent configuration object. See the [torrent configuration object](#torrent-configuration-object) section for all available fields.
+</ParamField>
+
+**Response:** `200 OK` on success
+
+**Error:** `400 Bad Request` if `nzbLink` is absent or the `torrent` object is missing.
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/UploadNzbLink \
+  -H "Cookie: your-session-cookie" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nzbLink": "https://example.com/release.nzb",
+    "torrent": {
+      "category": "usenet",
+      "downloadAction": 0
+    }
+  }'
+```
+
+---
+
+## POST /Api/Torrents/CheckFiles
+
+Checks which files are available (cached) at the debrid provider for a given `.torrent` file without adding it to the download queue. Use this before uploading to determine whether the torrent is cached and which files would be available.
+
+**Content-Type:** `multipart/form-data`
+
+**Authentication:** Required
+
+<ParamField body="file" type="file" required>
+  The `.torrent` file to check.
+</ParamField>
+
+**Response:** `200 OK` — array of available `DebridClientAvailableFile` objects
+
+**Error:** `400 Bad Request` if the file is missing or empty.
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/CheckFiles \
+  -H "Cookie: your-session-cookie" \
+  -F "file=@/path/to/your.torrent"
+```
+
+---
+
+## POST /Api/Torrents/CheckFilesMagnet
+
+Checks available (cached) files at the debrid provider for a torrent identified by magnet link, without adding it to the queue.
+
+**Content-Type:** `application/json`
+
+**Authentication:** Required
+
+<ParamField body="magnetLink" type="string" required>
+  The magnet URI to check.
+</ParamField>
+
+**Response:** `200 OK` — array of available `DebridClientAvailableFile` objects
+
+**Error:** `400 Bad Request` if `magnetLink` is absent or empty.
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/CheckFilesMagnet \
+  -H "Cookie: your-session-cookie" \
+  -H "Content-Type: application/json" \
+  -d '{"magnetLink": "magnet:?xt=urn:btih:abc123&dn=example"}'
+```
+
+---
+
+## POST /Api/Torrents/VerifyRegex
+
+Tests `includeRegex` and `excludeRegex` patterns against the actual file list from the debrid provider. Use this to validate your regex before setting it on a torrent. Accepts either a `.torrent` file or a magnet link.
+
+**Content-Type:** `multipart/form-data` (when using a file) or `application/json` (when using a magnet link)
+
+**Authentication:** Required
+
+<ParamField body="magnetLink" type="string">
+  Magnet URI to resolve for file names. Takes priority over the uploaded file if both are supplied.
+</ParamField>
+
+<ParamField body="includeRegex" type="string">
+  Include pattern to test. Only files matching this pattern are returned in `selectedFiles`.
+</ParamField>
+
+<ParamField body="excludeRegex" type="string">
+  Exclude pattern to test. Files matching this pattern are excluded from `selectedFiles`. Only applied when `includeRegex` is not set.
+</ParamField>
+
+<ParamField body="file" type="file">
+  The `.torrent` file to use for file name resolution when no `magnetLink` is provided.
+</ParamField>
+
+**Response:** `200 OK`
+
+<ResponseField name="selectedFiles" type="DebridClientAvailableFile[]">
+  Files that would be downloaded given the provided regex patterns.
+</ResponseField>
+
+<ResponseField name="includeError" type="string">
+  Error message if `includeRegex` is not a valid regular expression.
+</ResponseField>
+
+<ResponseField name="excludeError" type="string">
+  Error message if `excludeRegex` is not a valid regular expression.
+</ResponseField>
+
+**Error:** `400 Bad Request` if neither a file nor a magnet link is provided.
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/VerifyRegex \
+  -H "Cookie: your-session-cookie" \
+  -F "file=@/path/to/your.torrent" \
+  -F 'includeRegex=\.mkv$' \
+  -F 'excludeRegex='
+```

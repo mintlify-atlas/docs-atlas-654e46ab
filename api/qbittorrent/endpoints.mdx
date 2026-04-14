@@ -1,0 +1,102 @@
+---
+title: "qBittorrent-Compatible API: Full Endpoint Reference"
+description: "Full reference of qBittorrent v4.1 API endpoints implemented by RDT Client, grouped by category — auth, app info, torrents, categories, and sync."
+---
+
+RDT Client implements the qBittorrent Web API (v2.7) across five categories: authentication, app info, torrent management, sync, and transfer statistics. All endpoints are available under `/api/v2/` and the equivalent `/qbittorrent/api/v2/` prefix. Unless noted, endpoints that accept GET requests also accept POST with the same parameters as form fields.
+
+## Authentication
+
+| Method | Path | Auth required | Description |
+|--------|------|---------------|-------------|
+| GET / POST | `/api/v2/auth/login` | No | Log in with username and password. Returns `Ok.` on success, `Fails.` on failure. If auth mode is `None`, always returns `Ok.` |
+| GET / POST | `/api/v2/auth/logout` | Yes | Log out and invalidate the current session. |
+
+**Login parameters:**
+
+| Parameter | Description |
+|-----------|-------------|
+| `username` | RDT Client username |
+| `password` | RDT Client password |
+
+Login returns plain text (`Ok.` or `Fails.`) rather than HTTP status codes, matching the behavior expected by qBittorrent clients.
+
+## App info
+
+| Method | Path | Auth required | Description |
+|--------|------|---------------|-------------|
+| GET / POST | `/api/v2/app/version` | No | Returns `v4.3.2` |
+| GET / POST | `/api/v2/app/webapiVersion` | No | Returns `2.7` |
+| GET / POST | `/api/v2/app/buildInfo` | No | Returns static build metadata (Boost 1.75.0, Qt 5.15.2, OpenSSL 1.1.1i, zlib 1.2.11) |
+| GET / POST | `/api/v2/app/preferences` | No | Returns application preferences in qBittorrent format, populated from RDT Client settings |
+| GET / POST | `/api/v2/app/defaultSavePath` | Yes | Returns the configured mapped download path |
+| GET / POST | `/api/v2/app/setPreferences` | Yes | **Stub** — accepts any body, always returns `200 OK` without making changes |
+
+## Torrents
+
+| Method | Path | Auth required | Description |
+|--------|------|---------------|-------------|
+| GET | `/api/v2/torrents/info` | Yes | List all torrents. Supports optional `filter`, `category`, and `hashes` query parameters |
+| GET / POST | `/api/v2/torrents/count` | Yes | Return the count of torrents. Supports optional `filter` parameter |
+| GET / POST | `/api/v2/torrents/files` | Yes | Return the file list for a specific torrent. Requires `hash` parameter |
+| GET / POST | `/api/v2/torrents/properties` | Yes | Return properties for a specific torrent. Requires `hash` parameter |
+| GET / POST | `/api/v2/torrents/add` | Yes | Add a torrent by magnet link, HTTP URL, or file upload (POST only for files) |
+| GET / POST | `/api/v2/torrents/delete` | Yes | Delete one or more torrents. Requires `hashes` (pipe-separated). Pass `deleteFiles=true` to remove downloaded files |
+| GET / POST | `/api/v2/torrents/pause` | Yes | Pause one or more torrents. Requires `hashes` (pipe-separated) |
+| GET / POST | `/api/v2/torrents/resume` | Yes | Resume one or more paused torrents. Requires `hashes` (pipe-separated) |
+| GET / POST | `/api/v2/torrents/setCategory` | Yes | Assign a category to one or more torrents. Requires `hashes` and `category` |
+| GET / POST | `/api/v2/torrents/categories` | Yes | Return all categories as a map of category names to objects |
+| GET / POST | `/api/v2/torrents/createCategory` | Yes | Create a new category. Requires `category` |
+| GET / POST | `/api/v2/torrents/removeCategories` | Yes | Remove one or more categories. Pass newline-separated names in `categories` |
+| GET / POST | `/api/v2/torrents/topPrio` | Yes | Set one or more torrents to the highest download priority. Requires `hashes` (pipe-separated) |
+| GET / POST | `/api/v2/torrents/trackers` | Yes | Return the tracker list for a specific torrent. Requires `hash` |
+| GET / POST | `/api/v2/torrents/filePrio` | Yes | **Stub** — always returns `200 OK` without changing file priorities |
+| GET / POST | `/api/v2/torrents/setForcestart` | Yes | **Stub** — always returns `200 OK` without forcing a start |
+| GET / POST | `/api/v2/torrents/tags` | Yes | Returns an empty list — tags are not supported |
+| GET / POST | `/api/v2/torrents/createTags` | Yes | **Stub** — always returns `200 OK` without creating tags |
+
+### torrents/info parameters
+
+| Parameter | Description |
+|-----------|-------------|
+| `filter` | Filter by torrent state (e.g. `downloading`, `completed`). Case-insensitive match against the torrent's `state` field |
+| `category` | Filter by category name. Exact match |
+| `hashes` | Pipe-separated list of torrent hashes to include. Only torrents with a matching hash are returned |
+
+### torrents/add parameters
+
+| Parameter | Method | Description |
+|-----------|--------|-------------|
+| `urls` | GET or POST | Newline-separated list of magnet links or HTTP URLs pointing to `.torrent` files |
+| `category` | GET or POST | Optional category name to assign to the added torrent |
+| `priority` | POST | Optional integer priority for the torrent |
+
+For file uploads, send the `.torrent` file as a `multipart/form-data` POST request. Multiple files can be uploaded in a single request.
+
+<Note>
+  If a torrent URL points to a file that Real-Debrid considers infringing (error code 35), the endpoint returns `200 OK` with body `Fails.` rather than an error status code, matching qBittorrent client expectations.
+</Note>
+
+## Sync and transfer
+
+| Method | Path | Auth required | Description |
+|--------|------|---------------|-------------|
+| GET / POST | `/api/v2/sync/maindata` | Yes | Returns a snapshot of all torrents and categories in qBittorrent's sync format |
+| GET / POST | `/api/v2/transfer/info` | Yes | Returns transfer statistics (connection status, speed totals) in qBittorrent format |
+
+## Legacy endpoint
+
+| Method | Path | Auth required | Description |
+|--------|------|---------------|-------------|
+| GET | `/version/api` | No | Returns `"20"` — signals older clients to use the `/api/v2/` path |
+
+## Stub endpoints
+
+The following endpoints are implemented as stubs. They accept any valid request and return `200 OK` but do not perform any action. They exist solely to prevent errors in clients that call them unconditionally.
+
+| Endpoint | Reason |
+|----------|--------|
+| `app/setPreferences` | Preference changes are managed through the native `/Api/Settings` API |
+| `torrents/filePrio` | Per-file priority is not supported via the debrid provider |
+| `torrents/setForcestart` | Force-start is not applicable to debrid downloads |
+| `torrents/createTags` | Tags are not supported |

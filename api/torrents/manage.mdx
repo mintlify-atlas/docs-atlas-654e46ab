@@ -1,0 +1,197 @@
+---
+title: "Update, Retry, and Delete Torrents — API Reference"
+description: "Endpoints for updating torrent configuration, retrying failed torrents and downloads, and deleting torrents with optional provider and local file cleanup."
+---
+
+These endpoints let you manage the lifecycle of torrents already tracked by RDT Client: update their settings, trigger retries after failures, and remove them from the client, the debrid provider, or both. All endpoints require an authenticated session.
+
+---
+
+## POST /Api/Torrents/Delete/\{torrentId\}
+
+Deletes a torrent from RDT Client. Three independent flags control how much is removed — you can delete the database record, the torrent at the debrid provider, and any locally downloaded files separately or together.
+
+**Authentication:** Required
+
+**Path parameter:**
+
+<ParamField path="torrentId" type="string (guid)" required>
+  The unique identifier of the torrent to delete.
+</ParamField>
+
+**Request body:**
+
+<ParamField body="deleteData" type="boolean" required>
+  When `true`, removes the torrent record and all associated download records from the RDT Client database.
+</ParamField>
+
+<ParamField body="deleteRdTorrent" type="boolean" required>
+  When `true`, removes the torrent from the debrid provider (Real-Debrid, TorBox, etc.). This frees up your provider's storage quota.
+</ParamField>
+
+<ParamField body="deleteLocalFiles" type="boolean" required>
+  When `true`, deletes any files that have already been downloaded to the local machine.
+</ParamField>
+
+**Response:** `200 OK` on success
+
+**Error:** `400 Bad Request` if the request body is absent.
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/Delete/3fa85f64-5717-4562-b3fc-2c963f66afa6 \
+  -H "Cookie: your-session-cookie" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "deleteData": true,
+    "deleteRdTorrent": true,
+    "deleteLocalFiles": false
+  }'
+```
+
+---
+
+## POST /Api/Torrents/Retry/\{torrentId\}
+
+Resets the retry counter for a torrent and immediately restarts the full torrent processing pipeline. Use this after fixing a configuration issue or when a torrent has stalled.
+
+**Authentication:** Required
+
+**Path parameter:**
+
+<ParamField path="torrentId" type="string (guid)" required>
+  The unique identifier of the torrent to retry.
+</ParamField>
+
+**Response:** `200 OK`
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/Retry/3fa85f64-5717-4562-b3fc-2c963f66afa6 \
+  -H "Cookie: your-session-cookie"
+```
+
+---
+
+## POST /Api/Torrents/RetryDownload/\{downloadId\}
+
+Retries a single failed file download within a torrent without restarting the entire torrent. Use this when only one file in a torrent failed to download.
+
+**Authentication:** Required
+
+**Path parameter:**
+
+<ParamField path="downloadId" type="string (guid)" required>
+  The unique identifier of the individual download record to retry. Download IDs are returned in the `downloads` array of the [torrent list](/api/torrents/list) response.
+</ParamField>
+
+**Response:** `200 OK`
+
+```bash
+curl -X POST http://your-server:6500/Api/Torrents/RetryDownload/7c9e6679-7425-40de-944b-e07fc1f90ae7 \
+  -H "Cookie: your-session-cookie"
+```
+
+---
+
+## PUT /Api/Torrents/Update
+
+Updates the configuration of an existing torrent. Pass the full `Torrent` object with the fields you want to change. The torrent is identified by its `torrentId` within the request body.
+
+**Content-Type:** `application/json`
+
+**Authentication:** Required
+
+**Request body:** Full `Torrent` object. Key configurable fields:
+
+<ParamField body="torrentId" type="string (guid)" required>
+  The ID of the torrent to update.
+</ParamField>
+
+<ParamField body="category" type="string">
+  Updated category label.
+</ParamField>
+
+<ParamField body="downloadAction" type="integer">
+  Updated file selection behavior. Values: `0` = Download All Files, `1` = Download Available Files Only, `2` = Manually Select Files.
+</ParamField>
+
+<ParamField body="finishedAction" type="integer">
+  Updated post-completion action. Values: `0` = No Action, `1` = Remove from Client and Provider, `2` = Remove from Provider, `3` = Remove from Client.
+</ParamField>
+
+<ParamField body="finishedActionDelay" type="integer">
+  Minutes to wait before executing `finishedAction`.
+</ParamField>
+
+<ParamField body="hostDownloadAction" type="integer">
+  Updated host download behavior. Values: `0` = Download to Host, `1` = Do Not Download to Host.
+</ParamField>
+
+<ParamField body="downloadMinSize" type="integer">
+  Updated minimum file size in megabytes for downloads.
+</ParamField>
+
+<ParamField body="includeRegex" type="string">
+  Updated include pattern. Only files matching this regex are downloaded.
+</ParamField>
+
+<ParamField body="excludeRegex" type="string">
+  Updated exclude pattern. Files matching this regex are skipped.
+</ParamField>
+
+<ParamField body="downloadClient" type="integer">
+  Updated download client. Values: `0` = Bezzad, `1` = Aria2c, `2` = Symlink, `3` = Synology DownloadStation.
+</ParamField>
+
+<ParamField body="downloadRetryAttempts" type="integer">
+  Updated maximum retry attempts per file download.
+</ParamField>
+
+<ParamField body="torrentRetryAttempts" type="integer">
+  Updated maximum retry attempts for the full torrent process.
+</ParamField>
+
+<ParamField body="deleteOnError" type="integer">
+  Minutes a torrent must remain in error state before it is automatically deleted. Set to `0` to disable.
+</ParamField>
+
+<ParamField body="lifetime" type="integer">
+  Updated torrent lifetime in minutes. Set to `0` for no automatic deletion.
+</ParamField>
+
+**Response:** `200 OK` on success
+
+**Error:** `400 Bad Request` if the request body is absent.
+
+```bash
+curl -X PUT http://your-server:6500/Api/Torrents/Update \
+  -H "Cookie: your-session-cookie" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "torrentId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    "category": "movies",
+    "downloadAction": 0,
+    "finishedAction": 2,
+    "finishedActionDelay": 60,
+    "includeRegex": "\\.mkv$",
+    "downloadClient": 0
+  }'
+```
+
+---
+
+## GET /Api/Torrents/Tick
+
+Forces the `TorrentRunner` background service to execute an immediate processing cycle rather than waiting for the next scheduled interval.
+
+<Warning>
+  This endpoint is intended for debugging only. Calling it repeatedly or in rapid succession will not improve throughput and may cause unexpected behavior.
+</Warning>
+
+**Authentication:** Required
+
+**Response:** `200 OK`
+
+```bash
+curl -X GET http://your-server:6500/Api/Torrents/Tick \
+  -H "Cookie: your-session-cookie"
+```

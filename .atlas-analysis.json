@@ -1,0 +1,117 @@
+{
+  "projectType": "saas",
+  "projectName": "RDT Client",
+  "projectDescription": "A self-hosted web interface and proxy that manages torrents and Usenet downloads via debrid services (Real-Debrid, AllDebrid, Premiumize, TorBox, DebridLink) with qBittorrent API emulation for Sonarr/Radarr integration.",
+  "theme": "aspen",
+  "primaryColor": "#040404",
+  "lightColor": "#d1d1d1",
+  "darkColor": "#9dd1e8",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart-docker",
+              "quickstart-windows",
+              "quickstart-linux"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/first-login",
+              "configuration/debrid-providers",
+              "configuration/download-clients",
+              "configuration/settings-reference"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/sonarr-radarr",
+              "integrations/qbittorrent-api",
+              "integrations/usenet-nzb"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "operations/managing-torrents",
+              "operations/troubleshooting",
+              "operations/updating"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Torrents",
+            "pages": [
+              "api/torrents/list",
+              "api/torrents/upload",
+              "api/torrents/manage"
+            ]
+          },
+          {
+            "group": "Settings",
+            "pages": [
+              "api/settings/get-update",
+              "api/settings/diagnostics"
+            ]
+          },
+          {
+            "group": "qBittorrent API",
+            "pages": [
+              "api/qbittorrent/overview",
+              "api/qbittorrent/endpoints"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-provider debrid support: Real-Debrid, AllDebrid, Premiumize, TorBox, DebridLink",
+    "qBittorrent API emulation for Sonarr/Radarr/Couchpotato compatibility",
+    "Multiple download clients: Bezzad, Aria2c, Symlink, Synology DownloadStation",
+    "Torrent and Usenet (NZB) download support",
+    "Automatic file unpacking after download",
+    "Docker deployment with multi-architecture support (x86-64, arm64, armhf)",
+    "File filtering via include/exclude regex patterns",
+    "Category management for automated media organization"
+  ],
+  "publicApiSurface": [
+    "GET /Api/Torrents — List all torrents",
+    "GET /Api/Torrents/Get/{torrentId} — Get torrent by ID",
+    "POST /Api/Torrents/UploadFile — Upload torrent file",
+    "POST /Api/Torrents/UploadMagnet — Add magnet link",
+    "POST /Api/Torrents/UploadNzbFile — Upload NZB file",
+    "POST /Api/Torrents/UploadNzbLink — Add NZB URL",
+    "POST /Api/Torrents/Delete/{torrentId} — Delete torrent",
+    "POST /Api/Torrents/Retry/{torrentId} — Retry failed torrent",
+    "PUT /Api/Torrents/Update — Update torrent settings",
+    "GET /Api/Settings — Get all settings",
+    "PUT /Api/Settings — Update settings",
+    "GET /Api/Settings/Profile — Get debrid provider profile",
+    "GET /Api/Settings/Version — Get application version",
+    "POST /Api/Settings/TestPath — Validate download path",
+    "GET /Api/Settings/TestDownloadSpeed — Benchmark download speed",
+    "GET /api/v2/torrents/info — qBittorrent: list torrents",
+    "POST /api/v2/torrents/add — qBittorrent: add torrent/magnet",
+    "POST /api/v2/torrents/delete — qBittorrent: delete torrents",
+    "GET /api/v2/auth/login — qBittorrent: authenticate"
+  ]
+}

@@ -1,0 +1,245 @@
+---
+title: "RDT Client Settings Reference: All Options Explained"
+description: "Complete reference for all RDT Client settings including provider configuration, download options, authentication, path mappings, and retry behavior."
+---
+
+RDT Client stores all runtime configuration in its database, accessible through **Settings** in the top navigation bar. Changes take effect immediately after saving. The settings are organized into six sections: **General**, **Download Client**, **Provider**, **qBittorrent / \*darr**, **GUI Defaults**, and **Watch**. This page documents every available option.
+
+---
+
+## General
+
+General application settings that apply globally.
+
+<AccordionGroup>
+  <Accordion title="Authentication">
+    | Setting | Description | Options | Default |
+    |---|---|---|---|
+    | Authentication Type | Controls how users authenticate. Setting to **No Authentication** gives anyone with network access full control of the client — use only on a trusted private network. | `Username + Password`, `No Authentication` | `Username + Password` |
+  </Accordion>
+
+  <Accordion title="Logging">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Log level | Verbosity of the application log. `Warning` is recommended for normal use; `Debug` produces detailed output for troubleshooting. | `Error` |
+  </Accordion>
+
+  <Accordion title="Download limits">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Maximum parallel downloads | Maximum number of torrents downloaded to your host simultaneously. | `2` |
+    | Maximum unpack processes | Maximum number of archives unpacked simultaneously. Set to `0` to disable automatic unpacking. | `1` |
+  </Accordion>
+
+  <Accordion title="Categories">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Categories | Comma-separated list of categories exposed through the qBittorrent API (used by Sonarr/Radarr). | — |
+  </Accordion>
+
+  <Accordion title="External program on completion">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Run external program on torrent completion | Absolute path to an executable that is run when a torrent and all its downloads finish. No arguments here. In Docker, this runs inside the container. | — |
+    | External program arguments | Arguments passed to the executable above. Supports tokens: `%N` (name), `%L` (category), `%F` (content path), `%R` (root path), `%D` (save path), `%C` (file count), `%Z` (size in bytes), `%I` (info hash). | — |
+  </Accordion>
+
+  <Accordion title="Torrent file handling">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Copy added torrent files | When a torrent file or magnet is added, a copy is saved to this directory. Leave blank to disable. | — |
+    | Tracker enrichment list | URL of a tracker list file. Trackers in the file are appended to every magnet link and torrent file. | — |
+    | Tracker enrichment cache expiration | Minutes to cache the tracker list. `0` disables caching. | `60` |
+    | Banned Trackers | Comma-separated keywords. Torrents from matching trackers are rejected. | — |
+  </Accordion>
+
+  <Accordion title="Notifications">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Disable update notifications | Suppress update notifications. Security vulnerability alerts are still shown regardless of this setting. | `false` |
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Download Client
+
+Settings that control how files are transferred from the debrid provider to your host. See [Download Clients](/configuration/download-clients) for a full walkthrough of each client.
+
+<Info>
+  **Download path vs Mapped path (Docker):**
+  - **Download path** — the path *inside* the Docker container where files are written (e.g. `/data/downloads`). This must match the container side of your volume mount.
+  - **Mapped path** — the path *on your host machine* that corresponds to the same location (e.g. `/mnt/downloads`). This is what Sonarr, Radarr, and other apps use to find completed files.
+
+  On a bare-metal or Windows service install these two values are typically the same.
+</Info>
+
+<AccordionGroup>
+  <Accordion title="Client selection and paths">
+    | Setting | Description | Options | Default |
+    |---|---|---|---|
+    | Download client | The download client to use. | `Bezzad Downloader`, `Aria2c`, `Symlink Downloader`, `Synology DownloadStation` | `Bezzad Downloader` |
+    | Download path | Path inside the container (or on the host for service installs) where files are downloaded. | — | `/data/downloads` |
+    | Mapped path | Path on the host machine that maps to the Download path. Used by \*arr apps to locate files. | — | `C:\Downloads` |
+  </Accordion>
+
+  <Accordion title="Bezzad / Internal Downloader options">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Download speed (MB/s) | Maximum total download speed across all connections. `0` = unlimited. | `0` |
+    | Parallel connections per download | Parallel threads per file. Recommended ≤ 8. | `8` |
+    | Chunk Count | Number of chunks per file. `0` = automatic. | `0` |
+    | Buffer Size | Read/write buffer size in bytes. | `4194304` (4 MB) |
+    | Connection Timeout (ms) | Timeout per chunk before retry. Each chunk retries 5 times. | `5000` |
+    | Proxy Server | HTTP/HTTPS proxy address. Leave blank to disable. | — |
+    | Minimum free disk space (GB) | Downloads pause when disk space drops below this value; resume when double is available. `0` = disabled. | `0` |
+    | Disk space check interval (minutes) | How often to check available disk space. | `5` |
+  </Accordion>
+
+  <Accordion title="Aria2c options">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Aria2c URL | JSON-RPC endpoint URL. Must end in `/jsonrpc`. | `http://127.0.0.1:6800/jsonrpc` |
+    | Aria2c Secret | Authentication token for the Aria2c instance. Optional. | — |
+    | Aria2c Download Path | Root download path on the Aria2c host. If blank, uses the **Download path** setting. | — |
+  </Accordion>
+
+  <Accordion title="Symlink Downloader options">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Rclone mount path | Path where the rclone mount is accessible. Append `*` to search subdirectories. Must end with `/torrents/`. | `/mnt/rd/` |
+  </Accordion>
+
+  <Accordion title="Synology DownloadStation options">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Synology DownloadStation URL | URL to the DownloadStation interface. | `http://127.0.0.1:5000` |
+    | Synology DownloadStation Username | Login username. | — |
+    | Synology DownloadStation Password | Login password. | — |
+    | Synology DownloadStation Download Path | Download root on the NAS. If blank, uses the default DownloadStation path. | — |
+  </Accordion>
+
+  <Accordion title="Download client log level">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Log level | Logging verbosity for the download client. Only set when debugging — can generate large log volumes. | `None` |
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Provider
+
+Settings for connecting to your debrid provider. See [Supported Debrid Providers](/configuration/debrid-providers) for API key locations.
+
+<AccordionGroup>
+  <Accordion title="Provider and API key">
+    | Setting | Description | Options | Default |
+    |---|---|---|---|
+    | Provider | The debrid provider to use. Only one provider is active at a time. | `RealDebrid`, `AllDebrid`, `Premiumize`, `TorBox`, `DebridLink` | `RealDebrid` |
+    | API Key | API key from your provider account. | — | — |
+    | API Hostname (RD only) | Override the Real-Debrid API hostname. Leave blank to use the default. Only applies to Real-Debrid. | — | — |
+  </Accordion>
+
+  <Accordion title="Auto-import and auto-delete">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Automatically import and process torrents added to provider | Imports torrents added directly to the provider (not through RDT Client) and begins downloading them. | `false` |
+    | Automatically delete downloads removed from provider | Cancels and deletes downloads in RDT Client when the corresponding item is removed from the provider. | `false` |
+  </Accordion>
+
+  <Accordion title="Polling and timeouts">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Connection Timeout (seconds) | Timeout for provider API requests. Increase if you see timeout errors in the log. | `10` |
+    | Check Interval (seconds) | How often RDT Client polls the provider API for torrent status updates. Minimum 3 seconds. Automatically multiplied by 3 when no downloads are active. | `10` |
+    | Max parallel downloads | Maximum torrents sent to the provider for downloading simultaneously. `0` = no limit. | `0` |
+  </Accordion>
+
+  <Accordion title="TorBox-specific">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Prefer zipped downloads | Download the entire torrent as a `.zip` from TorBox and unpack it, instead of downloading each file individually. TorBox only. | `false` |
+  </Accordion>
+
+  <Accordion title="Auto Import Defaults">
+    These defaults apply when **Automatically import and process torrents** is enabled. See the [Torrent Defaults](#torrent-defaults) section below for field descriptions.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## qBittorrent / \*darr
+
+These settings apply only when a torrent is added through the qBittorrent-compatible API — typically from Sonarr or Radarr.
+
+See [Torrent Defaults](#torrent-defaults) below for full field descriptions.
+
+---
+
+## GUI Defaults
+
+These settings apply when a torrent is added manually through the RDT Client web interface.
+
+See [Torrent Defaults](#torrent-defaults) below for full field descriptions.
+
+---
+
+## Watch
+
+Settings for the automatic watch folder feature.
+
+| Setting | Description | Default |
+|---|---|---|
+| Watch Path | Directory to monitor for `.torrent` and `.magnet` files. Files found here are imported automatically. | — |
+| Error Path | Directory where failed torrent files are moved. If blank, files go to `/error` inside the Watch Path. | — |
+| Processed Path | Directory where successfully imported torrent files are moved. If blank, files go to `/processed` inside the Watch Path. | — |
+| Check Interval (seconds) | How often the watch folder is scanned. Minimum 10 seconds. | `60` |
+
+See [Torrent Defaults](#torrent-defaults) below for import default field descriptions.
+
+---
+
+## Torrent Defaults
+
+The following settings appear under **Provider → Auto Import Defaults**, **qBittorrent / \*darr**, **GUI Defaults**, and **Watch → Import Defaults**. Each section can have independent values.
+
+<AccordionGroup>
+  <Accordion title="Host download action">
+    | Setting | Description | Options | Default |
+    |---|---|---|---|
+    | Post Torrent Download Action | Action to take when the torrent finishes downloading on the provider. Use **Don't download any files to host** to add to the provider only without transferring files. | `Download all files to host`, `Don't download any files to host` | `Download all files to host` |
+  </Accordion>
+
+  <Accordion title="Post-download and finished actions">
+    | Setting | Description | Options | Default |
+    |---|---|---|---|
+    | Post Download Action | Action taken after all files have been downloaded to the host. Does not apply when using the Symlink downloader. | `No Action`, `Remove Torrent From Client And Provider`, `Remove Torrent From Provider`, `Remove Torrent From Client` | `Remove Torrent From Client And Provider` |
+    | Finished Action Delay (minutes) | Wait this many minutes after completion before performing the Post Download Action. | — | `0` |
+  </Accordion>
+
+  <Accordion title="File filtering">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Only download available files on debrid provider | Skip files in the torrent that the provider has not yet cached. Useful with the Min File size setting. | `true` |
+    | Minimum file size to download (MB) | Files smaller than this are skipped. `0` downloads everything. Recommended to set a few MB when using Sonarr/Radarr to avoid unnecessary re-downloads. | `0` |
+    | Include files (regex) | Only download files matching this regular expression. Do not use together with Exclude files. | — |
+    | Exclude files (regex) | Skip files matching this regular expression. Do not use together with Include files. | — |
+  </Accordion>
+
+  <Accordion title="Retry and error handling">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Automatic retry downloads | Number of times a failed individual file download is retried before being marked as failed. | `3` |
+    | Automatic retry torrent | Number of times the entire torrent is retried when a download repeatedly fails or the torrent receives an error. | `1` |
+    | Delete download when in error (minutes) | Automatically delete a download from the provider and client after it has been in an error state for this many minutes. `0` disables. | `0` |
+    | Torrent maximum lifetime (minutes) | Mark a torrent as errored after this many minutes. Only applies while the torrent is still in progress; completed torrents with downloads are not affected. `0` disables. | `0` |
+  </Accordion>
+
+  <Accordion title="Category and priority">
+    | Setting | Description | Default |
+    |---|---|---|
+    | Category | Assign this category to imported torrents. | — |
+    | Priority | Torrent processing priority. `1` = highest, `0` = disabled. | `0` |
+  </Accordion>
+</AccordionGroup>

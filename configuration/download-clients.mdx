@@ -1,0 +1,89 @@
+---
+title: "Download Clients: Bezzad, Aria2c, Symlink, and More"
+description: "Choose and configure a download client in RDT Client — covers Bezzad, Aria2c, Symlink for rclone mounts, and Synology DownloadStation options."
+---
+
+RDT Client supports four download clients for transferring files from your debrid provider to your local machine. Each client has different trade-offs between simplicity, performance, and infrastructure requirements. Select the client that best matches your setup in **Settings → Download Client → Download client**.
+
+<AccordionGroup>
+  <Accordion title="Bezzad Downloader (default)">
+    The Bezzad downloader is the built-in default client. It downloads files in parallel using multiple connections and multiple chunks per file, making full use of your available bandwidth without requiring any external software.
+
+    **Options**
+
+    | Setting | Description | Default |
+    |---|---|---|
+    | Download speed (MB/s) | Maximum speed across all parallel downloads and chunks combined. Set to `0` for unlimited. | `0` |
+    | Parallel connections per download | Number of parallel threads per file. Recommended: **8 or fewer**. | `8` |
+    | Parallel chunks per download | Number of chunks each file is split into. Recommended: **8 or fewer**. | `0` (auto) |
+    | Connection Timeout (ms) | Milliseconds before a chunk times out. Each chunk is retried **5 times** before the download fails. | `5000` |
+    | Proxy Server | Address of an HTTP/HTTPS proxy to route downloads through. Leave blank to disable. | — |
+    | Minimum free disk space (GB) | Downloads pause when free disk space falls below this value and resume when double the threshold is available. Set to `0` to disable. | `0` |
+
+    <Tip>
+      Keep parallel connections and chunk count at 8 or below. Higher values rarely improve speed and can trigger rate-limiting on the provider side.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Aria2c">
+    Aria2c is a lightweight, multi-protocol download utility that must be installed and running separately on your host. It is **not included** in the RDT Client Docker image.
+
+    **Options**
+
+    | Setting | Description | Example |
+    |---|---|---|
+    | URL | Full URL to the Aria2c JSON-RPC endpoint. Must end in `/jsonrpc`. | `http://192.168.10.2:6800/jsonrpc` |
+    | Secret | Optional token to authenticate with Aria2c. Leave blank if not configured. | — |
+    | Aria2c Download Path | Root path where Aria2c saves files on the Aria2c host. If empty, the **Download path** setting is used. | `/downloads` |
+
+    <Note>
+      When Aria2c is selected, the **Internal Downloader** options (speed, parallel connections, chunks, timeout) are ignored entirely. Configure those limits directly in Aria2c.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Symlink Downloader">
+    The Symlink downloader does not transfer file data at all. Instead, it creates symbolic links on your filesystem that point into a running rclone mount of your debrid provider's file storage. This means no data is re-downloaded — files appear instantly as symlinks once they are available in the rclone mount.
+
+    **Prerequisites**
+
+    - An rclone mount of your debrid provider must be running and accessible to RDT Client.
+    - The **Post Torrent Download Action** setting must **not** be set to **Remove From Provider** — the files must stay on the provider for the rclone mount to resolve them.
+    - Set **Rclone mount path** to the path where your rclone mount is accessible, ending with `torrents/`. For example: `/mnt/realdebrid/torrents/`
+
+    **Recommended settings**
+
+    | Setting | Recommended value |
+    |---|---|
+    | Post Torrent Download Action | Do **not** select "Remove From Provider" |
+    | Rclone mount path | `/PATH_TO_YOUR_RCLONE_MOUNT/torrents/` |
+    | Automatic retry downloads | `3` or more |
+
+    <Warning>
+      The path to mounted files must be **exactly the same** in RDT Client and in every other application that reads those files (e.g. Sonarr, Radarr, Plex). If the paths differ, symlinks will point to non-existent locations and file resolution will fail.
+    </Warning>
+
+    <Warning>
+      If the rclone mount path cannot be found when a download starts, RDT Client will not begin downloading anything. Verify the mount is active and the path is correct before adding torrents.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Synology DownloadStation">
+    The Synology DownloadStation client forwards downloads to an external Synology NAS running Download Station. You must set up Download Station on your NAS independently.
+
+    **Options**
+
+    | Setting | Description | Example |
+    |---|---|---|
+    | URL | Full URL to the Synology DownloadStation interface. | `http://127.0.0.1:5000` |
+    | Username | Username for authenticating with DownloadStation. | `admin` |
+    | Password | Password for authenticating with DownloadStation. | — |
+    | Download Path | Root path on the NAS where files are saved. If left empty, the default path configured in DownloadStation is used. | `/volume1/downloads` |
+  </Accordion>
+</AccordionGroup>
+
+## Choosing a client
+
+- **No external dependencies, fastest setup:** use **Bezzad** (default).
+- **Existing Aria2c infrastructure or need advanced queue management:** use **Aria2c**.
+- **rclone mount already in place and want zero re-download:** use **Symlink**.
+- **Synology NAS as your storage target:** use **Synology DownloadStation**.

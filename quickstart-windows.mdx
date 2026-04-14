@@ -1,0 +1,75 @@
+---
+title: "Install RDT Client as a Windows Background Service"
+description: "Step-by-step guide to installing RDT Client on Windows as a background service using ASP.NET Core 10, with automatic startup on boot."
+---
+
+RDT Client can run directly on Windows without Docker. The recommended approach is to install it as a Windows service so it starts automatically in the background when the machine boots — useful when integrating with Sonarr or Radarr.
+
+## Prerequisites
+
+- **ASP.NET Core Runtime 10.0.0** and the **.NET SDK** — download both from [https://dotnet.microsoft.com/download/dotnet/10.0](https://dotnet.microsoft.com/download/dotnet/10.0)
+
+<Steps>
+  <Step title="Download the latest release">
+    Go to the [Releases page](https://github.com/rogerfar/rdt-client/releases) on GitHub and download the latest zip file.
+  </Step>
+
+  <Step title="Extract the zip">
+    Extract the contents to a permanent location on your host, for example `D:\RdtClient`.
+  </Step>
+
+  <Step title="Edit appsettings.json">
+    Open `appsettings.json` in the extracted folder. Update the `Path` values under `Logging` and `Database` to point to directories on your host:
+
+    ```json
+    {
+      "Logging": {
+        "File": {
+          "Path": "D:\\RdtClient\\db\\rdtclient.log",
+          "FileSizeLimitBytes": 5242880,
+          "MaxRollingFiles": 5
+        }
+      },
+      "Database": {
+        "Path": "D:\\RdtClient\\db\\rdtclient.db"
+      },
+      "Port": "6500",
+      "BasePath": null
+    }
+    ```
+
+    <Warning>
+      Windows paths must use double backslashes in JSON. Use `D:\\RdtClient\\db\\rdtclient.db`, not `D:\RdtClient\db\rdtclient.db`. A single backslash is a JSON escape character and will cause a parse error.
+    </Warning>
+
+    Make sure the directories you reference (`D:\RdtClient\db` in this example) already exist before starting the application.
+  </Step>
+
+  <Step title="Start RDT Client">
+    Choose one of the following options:
+
+    <CodeGroup>
+
+    ```bash Run directly
+    RdtClient.Web.exe
+    ```
+
+    ```bash Install as a service
+    service-install.bat
+    ```
+
+    </CodeGroup>
+
+    <Note>
+      Running `service-install.bat` registers `RdtClient.Web.exe` as a Windows service. The service starts automatically in the background whenever the computer boots. Use this option if you want RDT Client always running alongside Sonarr or Radarr.
+    </Note>
+  </Step>
+
+  <Step title="Open the web UI">
+    Browse to [http://127.0.0.1:6500](http://127.0.0.1:6500). The first credentials you enter become your login — see [First login](/configuration/first-login) to complete setup.
+  </Step>
+</Steps>
+
+## Next steps
+
+Once you can reach the web UI, continue to [First login](/configuration/first-login) to create your account and connect your debrid provider.

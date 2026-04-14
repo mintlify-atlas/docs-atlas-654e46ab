@@ -1,0 +1,110 @@
+---
+title: "qBittorrent Web API Compatibility and Endpoint List"
+description: "RDT Client implements the qBittorrent v4 Web API, enabling any app that supports qBittorrent to use debrid services for downloading."
+---
+
+RDT Client implements a subset of the [qBittorrent 4.1+ Web API](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1)), making it compatible with any application that can talk to a qBittorrent instance. Torrent and magnet links submitted through this API are forwarded to your configured debrid provider, and status responses are translated back into the format qBittorrent clients expect.
+
+## Base URL
+
+The API is available at two equivalent paths:
+
+```
+http://your-server:6500/api/v2
+http://your-server:6500/qbittorrent/api/v2
+```
+
+Both routes respond identically. Use whichever your application requires.
+
+## Authentication
+
+<Tabs>
+  <Tab title="POST (recommended)">
+    Send credentials as `application/x-www-form-urlencoded` form data:
+
+    ```http
+    POST /api/v2/auth/login
+    Content-Type: application/x-www-form-urlencoded
+
+    username=youruser&password=yourpassword
+    ```
+  </Tab>
+  <Tab title="GET">
+    Pass credentials as query parameters:
+
+    ```http
+    GET /api/v2/auth/login?username=youruser&password=yourpassword
+    ```
+  </Tab>
+</Tabs>
+
+A successful login returns the plain text string `Ok.`. A failed login returns `Fails.`. If RDT Client is configured with no authentication, all requests are accepted without credentials.
+
+## Implemented endpoints
+
+All endpoints support both `GET` and `POST` unless noted otherwise.
+
+### Authentication
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/v2/auth/login` | Authenticate with username and password |
+| `POST /api/v2/auth/login` | Authenticate via form data |
+| `GET /api/v2/auth/logout` | End the current session |
+
+### Application
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v2/app/version` | `v4.3.2` |
+| `GET /api/v2/app/webapiVersion` | `2.7` |
+| `GET /api/v2/app/buildInfo` | Static build metadata (Qt 5.15.2, libtorrent 1.2.11.0, etc.) |
+| `GET /api/v2/app/preferences` | Full preferences object populated from RDT Client settings |
+| `GET /api/v2/app/defaultSavePath` | The configured download path |
+| `GET /api/v2/app/setPreferences` | Accepted but ignored (stub) |
+| `GET /api/v2/app/shutdown` | Accepted but ignored (stub) |
+
+### Torrents
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/v2/torrents/info` | List torrents, with optional `filter`, `category`, and `hashes` query params |
+| `GET /api/v2/torrents/count` | Count torrents, with optional `filter` query param |
+| `GET /api/v2/torrents/files` | List files for a torrent by `hash` |
+| `GET /api/v2/torrents/properties` | Get properties for a torrent by `hash` |
+| `POST /api/v2/torrents/add` | Add a torrent by magnet URL, HTTP URL, or `.torrent` file upload |
+| `GET /api/v2/torrents/delete` | Delete torrents by `hashes` (pipe-separated), with optional file deletion |
+| `GET /api/v2/torrents/pause` | Pause active downloads for the given `hashes` |
+| `GET /api/v2/torrents/resume` | Resume paused downloads for the given `hashes` |
+| `GET /api/v2/torrents/setCategory` | Assign a category to torrents by `hashes` |
+| `GET /api/v2/torrents/categories` | Return all known categories and their save paths |
+| `GET /api/v2/torrents/createCategory` | Create a new category |
+| `GET /api/v2/torrents/removeCategories` | Remove one or more categories (newline-separated) |
+| `GET /api/v2/torrents/topPrio` | Set a torrent to highest priority |
+| `GET /api/v2/torrents/trackers` | Return a synthetic tracker entry for a torrent |
+| `GET /api/v2/torrents/tags` | Returns an empty tag list (stub) |
+| `GET /api/v2/torrents/createTags` | Accepted but ignored (stub) |
+| `GET /api/v2/torrents/filePrio` | Accepted but ignored (stub) |
+| `GET /api/v2/torrents/setForcestart` | Accepted but ignored (stub) |
+| `GET /api/v2/torrents/setShareLimits` | Accepted but ignored (stub) |
+
+### Sync and transfer
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/v2/sync/maindata` | Full snapshot of torrent list, categories, and server state |
+| `GET /api/v2/transfer/info` | Current download speed and session byte totals |
+
+## Legacy compatibility endpoint
+
+For applications that probe for older qBittorrent versions, RDT Client also exposes:
+
+```
+GET /version/api  →  "20"
+```
+
+Returning `20` signals to legacy clients that the newer `/api/v2` endpoints should be used instead.
+
+<Warning>
+  Progress percentages and ETA values returned by the API are approximations. RDT Client blends the debrid provider's processing progress with the local file download progress, so the numbers will not match what a native qBittorrent client would report. Completion status is accurate — a torrent moves to `pausedUP` state when all files have finished downloading.
+</Warning>

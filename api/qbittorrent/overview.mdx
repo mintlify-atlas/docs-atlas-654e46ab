@@ -1,0 +1,68 @@
+---
+title: "How RDT Client Emulates the qBittorrent Web API"
+description: "RDT Client emulates the qBittorrent v4.1 Web API, letting Sonarr, Radarr, and other apps use debrid services as if connected to a real torrent client."
+---
+
+RDT Client implements the qBittorrent Web API so that any application that supports qBittorrent as a download client can connect to RDT Client without modification. From the perspective of those apps, RDT Client looks and behaves like a real qBittorrent instance — but instead of downloading torrents directly, it routes them through your configured debrid provider.
+
+## Why this API exists
+
+Many popular media management tools — Sonarr, Radarr, and others — support qBittorrent as a download client out of the box. By emulating the qBittorrent API, RDT Client becomes a drop-in replacement: point the app at your RDT Client server instead of a qBittorrent instance, and it will use your debrid service automatically. No custom plugins or integrations are required.
+
+## Emulated version
+
+RDT Client reports itself as:
+
+| Property | Value |
+|----------|-------|
+| Application version | `v4.3.2` |
+| Web API version | `2.7` |
+
+These values are returned by the `/api/v2/app/version` and `/api/v2/app/webapiVersion` endpoints respectively. The higher version number encourages clients to use the modern `/api/v2/` endpoints rather than the legacy API.
+
+## Base URL
+
+The qBittorrent-compatible API is available at two equivalent paths on the same port as the RDT Client web UI (default: 6500):
+
+```
+http://your-server:6500/api/v2
+http://your-server:6500/qbittorrent/api/v2
+```
+
+Both paths are fully equivalent. Use whichever your client requires.
+
+### Legacy version endpoint
+
+For older clients that probe the API version before switching to `/api/v2/`, RDT Client also responds at:
+
+```
+GET /version/api  →  "20"
+```
+
+Returning `"20"` tells legacy clients to upgrade to the v2 API path.
+
+## Authentication
+
+The qBittorrent API uses the same credentials as the RDT Client web UI:
+
+- **If authentication is enabled** (`UserNamePassword` mode): log in via `POST /api/v2/auth/login` with your username and password. A session cookie is set on success.
+- **If authentication is disabled** (`None` mode): all qBittorrent API endpoints respond without requiring credentials — the login endpoint returns `Ok.` immediately.
+
+See the [Authentication](/api/authentication) page for full details.
+
+## Known limitations
+
+RDT Client's qBittorrent API emulation covers the endpoints that media management tools actually call. A few areas intentionally differ from a real qBittorrent instance:
+
+- **Progress and ETA are approximate.** Download progress is estimated from the debrid provider's reported state rather than real-time byte counts.
+- **Seeding and peer data are not available.** Debrid services do not expose per-torrent peer information, so seeding ratios, peer counts, and upload speed are always zero.
+- **Some endpoints are stubs.** The following endpoints accept requests and return `200 OK` but perform no action: `setPreferences`, `filePrio`, `setForcestart`, `createTags`.
+- **Tags are not supported.** The `torrents/tags` endpoint always returns an empty list.
+
+<Note>
+  The following applications are known to work with RDT Client's qBittorrent API: **Sonarr**, **Radarr**, and **Couchpotato**. If you use another app that supports qBittorrent, it will likely work as well — connect it to `http://your-server:6500` using your RDT Client credentials.
+</Note>
+
+## Next steps
+
+See the [endpoint reference](/api/qbittorrent/endpoints) for a full listing of every supported route, grouped by category.

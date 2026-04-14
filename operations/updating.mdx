@@ -1,0 +1,178 @@
+---
+title: "Updating RDT Client: Docker, Binary, and Watchtower"
+description: "Update RDT Client via Docker Compose, docker run, or Watchtower — or manually update the binary for Windows and Linux service installations."
+---
+
+RDT Client follows a rolling release model — new versions are published to Docker Hub (`rogerfar/rdtclient`) and to the [GitHub Releases page](https://github.com/rogerfar/rdt-client/releases). Because all persistent state lives in your mounted data volume, updating is non-destructive: your database, settings, and downloaded files are preserved across updates.
+
+## Update methods
+
+<Tabs>
+  <Tab title="Docker Compose">
+    Docker Compose is the recommended deployment and update method. Updating pulls the latest image and recreates the container while preserving your volumes.
+
+    <Steps>
+      <Step title="Pull the latest image">
+        ```bash
+        docker-compose pull rdtclient
+        ```
+      </Step>
+      <Step title="Recreate the container">
+        ```bash
+        docker-compose up -d rdtclient
+        ```
+
+        Compose automatically stops the old container, starts a new one from the updated image, and re-attaches your volumes.
+      </Step>
+      <Step title="Remove old images (optional)">
+        ```bash
+        docker image prune
+        ```
+
+        This removes dangling images left behind after the update. You will be prompted to confirm before anything is deleted.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Docker CLI">
+    If you started the container with `docker run`, update by pulling the new image and recreating the container with the same parameters.
+
+    <Steps>
+      <Step title="Pull the latest image">
+        ```bash
+        docker pull rogerfar/rdtclient
+        ```
+      </Step>
+      <Step title="Stop the running container">
+        ```bash
+        docker stop rdtclient
+        ```
+      </Step>
+      <Step title="Remove the old container">
+        ```bash
+        docker rm rdtclient
+        ```
+      </Step>
+      <Step title="Recreate the container">
+        Run the same `docker run` command you used originally. Because your data directories are mounted as volumes, all settings and downloads are preserved.
+
+        ```bash
+        docker run -d \
+          --name=rdtclient \
+          -e PUID=1000 \
+          -e PGID=1000 \
+          -e TZ=Europe/London \
+          -p 6500:6500 \
+          -v /path/to/data:/data/db \
+          -v /path/to/downloads:/data/downloads \
+          --restart unless-stopped \
+          rogerfar/rdtclient
+        ```
+      </Step>
+      <Step title="Remove old images (optional)">
+        ```bash
+        docker image prune
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Watchtower (one-time)">
+    Watchtower can perform a one-time manual update when you do not remember the exact `docker run` parameters you originally used.
+
+    ```bash
+    docker run --rm \
+      -v /var/run/docker.sock:/var/run/docker.sock \
+      containrrr/watchtower \
+      --run-once rdtclient
+    ```
+
+    <Warning>
+      The `--run-once` flag is important. Do **not** run Watchtower as a persistent daemon to auto-update RDT Client. Automated unattended updates are not recommended — a new image could change behavior or introduce breaking changes while you are not watching. Use Docker Compose for long-term management instead.
+    </Warning>
+
+    After the one-time update you can remove the old dangling images:
+
+    ```bash
+    docker image prune
+    ```
+  </Tab>
+
+  <Tab title="Binary (Windows / Linux)">
+    If you are running RDT Client as a Windows service or Linux systemd service, update by replacing the binary files with the latest release.
+
+    **Windows**
+
+    <Steps>
+      <Step title="Download the latest release">
+        Go to the [GitHub Releases page](https://github.com/rogerfar/rdt-client/releases) and download the latest `RealDebridClient.zip`.
+
+        Alternatively, run the included update script as Administrator:
+
+        ```powershell
+        .\Update.ps1
+        ```
+
+        The script stops the service, downloads the latest zip, extracts the files, restores your `appsettings.json`, and restarts the service automatically.
+      </Step>
+      <Step title="Stop the service">
+        If updating manually, stop the service from the Services panel or with:
+
+        ```powershell
+        Stop-Service RealDebridClient
+        ```
+      </Step>
+      <Step title="Replace the files">
+        Extract the zip and copy the new files over your existing installation directory, keeping your existing `appsettings.json`.
+      </Step>
+      <Step title="Start the service">
+        ```powershell
+        Start-Service RealDebridClient
+        ```
+      </Step>
+    </Steps>
+
+    **Linux**
+
+    <Steps>
+      <Step title="Download the latest release">
+        Go to the [GitHub Releases page](https://github.com/rogerfar/rdt-client/releases) and copy the zip URL. Then download it:
+
+        ```bash
+        wget <zip_url>
+        ```
+
+        Alternatively, run the included update script which handles the full process:
+
+        ```bash
+        sudo bash Update.sh
+        ```
+
+        The script checks for a newer version, stops the `rdtc` systemd service, backs up your `appsettings.json` and database, extracts the new files, restores your configuration, and restarts the service.
+      </Step>
+      <Step title="Stop the service">
+        If updating manually:
+
+        ```bash
+        sudo systemctl stop rdtc
+        ```
+      </Step>
+      <Step title="Replace the files">
+        Extract the zip into your installation directory (e.g. `~/rdtc`), keeping your existing `appsettings.json`.
+
+        ```bash
+        unzip RealDebridClient.zip -d ~/rdtc
+        ```
+      </Step>
+      <Step title="Start the service">
+        ```bash
+        sudo systemctl start rdtc
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Update notifications
+
+If you want to know when a new RDT Client image is available without enabling automated updates, use [Diun (Docker Image Update Notifier)](https://crazymax.dev/diun/). Diun watches your running containers and sends you a notification when a new image is published — you stay in control of when to actually apply the update.

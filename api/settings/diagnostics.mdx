@@ -1,0 +1,114 @@
+---
+title: "Diagnostic Endpoints: Speed Tests and Path Validation"
+description: "Test your download path permissions, benchmark download and write speeds, and verify Aria2c connectivity using RDT Client's diagnostic API endpoints."
+---
+
+RDT Client provides a set of diagnostic endpoints that help you verify your configuration before relying on it for downloads. Use them to confirm that your download path is writable, measure network and disk throughput, and test connectivity to an Aria2c instance.
+
+## POST /Api/Settings/TestPath
+
+Creates a temporary file in the specified directory to verify that RDT Client has write access. The test file is deleted immediately after the check.
+
+**Authentication required:** Yes
+
+<ParamField body="path" type="string" required>
+  The absolute path to the directory you want to validate. Trailing slashes are stripped automatically.
+</ParamField>
+
+```bash
+curl -b cookies.txt -X POST http://your-server:6500/Api/Settings/TestPath \
+  -H "Content-Type: application/json" \
+  -d '{"path": "/data/downloads"}'
+```
+
+**Response**
+
+| Status | Meaning |
+|--------|---------|
+| `200 OK` | The path exists and is writable |
+| `400 Bad Request` | The `path` field was missing or empty |
+| `500 Internal Server Error` | The path does not exist or the write failed — the response body contains the error message |
+
+<Warning>
+  The path must already exist on the filesystem. This endpoint does not create directories — it only tests whether the existing path is writable.
+</Warning>
+
+## GET /Api/Settings/TestDownloadSpeed
+
+Downloads a test file from Real-Debrid's speed test server and reports the achieved download speed in bytes per second. The download is capped at 50 MB, after which it is cancelled automatically.
+
+If the configured download client is **Symlink**, the test falls back to using the **Bezzad** downloader, since symlink mode does not perform actual file transfers.
+
+**Authentication required:** Yes
+
+The request supports cancellation — send a cancellation signal (e.g., close the connection) to stop the test early.
+
+```bash
+curl -b cookies.txt http://your-server:6500/Api/Settings/TestDownloadSpeed
+```
+
+**Response**
+
+Returns `200 OK` with a plain number representing the download speed in bytes per second.
+
+```json
+52428800
+```
+
+<Note>
+  The test uses the download client configured in your settings. If you use Aria2c, the endpoint polls Aria2c for progress during the test — make sure Aria2c is running before calling this endpoint.
+</Note>
+
+## GET /Api/Settings/TestWriteSpeed
+
+Writes 64 MB of random data to the configured download path and returns the measured write speed in bytes per second. The temporary file is deleted after the test completes.
+
+**Authentication required:** Yes
+
+```bash
+curl -b cookies.txt http://your-server:6500/Api/Settings/TestWriteSpeed
+```
+
+**Response**
+
+Returns `200 OK` with a plain number representing the write speed in bytes per second.
+
+```json
+209715200
+```
+
+This endpoint uses the `DownloadClient:DownloadPath` setting as the write destination. Ensure that path is configured correctly before running the test.
+
+## POST /Api/Settings/TestAria2cConnection
+
+Connects to an Aria2c instance using the provided URL and optional secret, and returns the Aria2c version string. Use this to confirm that RDT Client can reach your Aria2c daemon before switching your download client to Aria2c.
+
+**Authentication required:** Yes
+
+<ParamField body="url" type="string" required>
+  The full JSON-RPC URL of your Aria2c instance. For a locally running instance the default is `http://localhost:6800/jsonrpc`.
+</ParamField>
+
+<ParamField body="secret" type="string">
+  The optional RPC secret token configured in Aria2c. Leave empty or omit if your Aria2c instance has no secret set.
+</ParamField>
+
+```bash
+curl -b cookies.txt -X POST http://your-server:6500/Api/Settings/TestAria2cConnection \
+  -H "Content-Type: application/json" \
+  -d '{"url": "http://localhost:6800/jsonrpc", "secret": "optional-secret"}'
+```
+
+**Response**
+
+Returns `200 OK` with the Aria2c version as a JSON string.
+
+```json
+"1.36.0"
+```
+
+| Status | Meaning |
+|--------|---------|
+| `200 OK` | Connection succeeded — response body is the Aria2c version string |
+| `400 Bad Request` | The `url` field was missing or empty |
+| `500 Internal Server Error` | Could not connect to Aria2c — check the URL, secret, and whether Aria2c is running |

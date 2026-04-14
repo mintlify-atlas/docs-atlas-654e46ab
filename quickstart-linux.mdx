@@ -1,0 +1,118 @@
+---
+title: "Run RDT Client as a Linux systemd Background Service"
+description: "Install RDT Client on Linux as a persistent systemd service, covering .NET installation, configuration, and service management commands."
+---
+
+Running RDT Client as a systemd service on Linux gives you a persistent, auto-starting process that survives reboots. This guide uses Ubuntu 20.04 as an example, but the steps apply to any systemd-based distribution with minor adjustments for package management.
+
+<Info>
+  If you use Proxmox for your homelab, you can run RDT Client in a Linux container (LXC) using the community scripts at [https://tteck.github.io/Proxmox/](https://tteck.github.io/Proxmox/) — a convenient alternative to a full VM or manual setup.
+</Info>
+
+<Steps>
+  <Step title="Install .NET 10">
+    RDT Client requires the .NET 10 SDK. On Ubuntu 20.04:
+
+    ```bash
+    wget https://packages.microsoft.com/config/ubuntu/20.04/packages-microsoft-prod.deb -O packages-microsoft-prod.deb
+    sudo dpkg -i packages-microsoft-prod.deb
+    rm packages-microsoft-prod.deb
+    sudo apt-get update && sudo apt-get install -y dotnet-sdk-10.0
+    ```
+
+    For other distributions, see the official guide at [https://docs.microsoft.com/en-us/dotnet/core/install/linux](https://docs.microsoft.com/en-us/dotnet/core/install/linux).
+  </Step>
+
+  <Step title="Download the latest release">
+    Get the latest archive from the [Releases page](https://github.com/rogerfar/rdt-client/releases):
+
+    ```bash
+    wget <zip_url>
+    ```
+
+    Replace `<zip_url>` with the actual URL of the latest `RealDebridClient.zip` from the Releases page.
+  </Step>
+
+  <Step title="Extract to ~/rdtc">
+    ```bash
+    unzip RealDebridClient.zip -d ~/rdtc && cd ~/rdtc
+    ```
+  </Step>
+
+  <Step title="Edit appsettings.json">
+    Open `~/rdtc/appsettings.json` and update the `Database` `Path` to a location on your host:
+
+    ```json
+    {
+      "Logging": {
+        "File": {
+          "Path": "/data/db/rdtclient.log",
+          "FileSizeLimitBytes": 5242880,
+          "MaxRollingFiles": 5
+        }
+      },
+      "Database": {
+        "Path": "/data/db/rdtclient.db"
+      },
+      "Port": "6500",
+      "BasePath": null
+    }
+    ```
+
+    <Note>
+      Any directories in the `Database` path must already exist before you start the application. Run `mkdir -p /data/db` (or your chosen path) if they don't. You can also simplify the path by removing `/data/db/` and using a local filename like `rdtclient.db`.
+    </Note>
+  </Step>
+
+  <Step title="Test that RDT Client starts">
+    Run the application directly to confirm everything is working:
+
+    ```bash
+    dotnet RdtClient.Web.dll
+    ```
+
+    Navigate to `http://<your-ip>:6500` in a browser. If the web UI loads, stop the process with `Ctrl+C` and continue to set up the service.
+  </Step>
+
+  <Step title="Create the systemd service file">
+    ```bash
+    sudo nano /etc/systemd/system/rdtc.service
+    ```
+
+    Paste in the following content, replacing `<username>` with your Linux username and updating the `WorkingDirectory` path if you extracted to a different location:
+
+    ```ini
+    [Unit]
+    Description=RdtClient Service
+
+    [Service]
+    WorkingDirectory=/home/<username>/rdtc
+    ExecStart=/usr/bin/dotnet RdtClient.Web.dll
+    SyslogIdentifier=RdtClient
+    User=<username>
+
+    [Install]
+    WantedBy=multi-user.target
+    ```
+
+    Save and close the file.
+  </Step>
+
+  <Step title="Enable and start the service">
+    ```bash
+    sudo systemctl daemon-reload
+    sudo systemctl enable rdtc
+    sudo systemctl start rdtc
+    ```
+
+    The service is now active and will start automatically on boot. Check its status with:
+
+    ```bash
+    sudo systemctl status rdtc
+    ```
+  </Step>
+</Steps>
+
+## Next steps
+
+Once the service is running and you can reach the web UI at `http://<your-ip>:6500`, continue to [First login](/configuration/first-login) to create your account and connect your debrid provider.

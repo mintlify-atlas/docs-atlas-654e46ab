@@ -1,0 +1,77 @@
+---
+title: "RDT Client: Self-Hosted Debrid Download Manager"
+description: "RDT Client is a self-hosted web interface for managing torrents and Usenet downloads through Real-Debrid, AllDebrid, Premiumize, TorBox, and DebridLink."
+---
+
+RDT Client is a self-hosted web application that bridges your media automation stack with premium debrid services. Instead of seeding torrents directly, RDT Client sends them to Real-Debrid, AllDebrid, Premiumize, TorBox, or DebridLink for instant cached downloads, then fetches the files to your local machine automatically.
+
+<CardGroup cols={2}>
+  <Card title="Docker Quickstart" icon="docker" href="/quickstart-docker">
+    Get running in minutes with Docker Compose — the recommended deployment method.
+  </Card>
+  <Card title="Windows Service" icon="windows" href="/quickstart-windows">
+    Install RDT Client as a Windows background service with automatic startup.
+  </Card>
+  <Card title="Linux Service" icon="linux" href="/quickstart-linux">
+    Run RDT Client as a systemd service on any Linux distribution.
+  </Card>
+  <Card title="Sonarr & Radarr" icon="satellite-dish" href="/integrations/sonarr-radarr">
+    Connect your media automation tools via the built-in qBittorrent API emulation.
+  </Card>
+</CardGroup>
+
+## How it works
+
+RDT Client acts as a proxy between your media tools and debrid services. When Sonarr or Radarr finds a torrent to download, it sends the request to RDT Client via the qBittorrent-compatible API. RDT Client forwards the torrent to your debrid provider, waits for it to be available (usually instant for cached content), then downloads it to your local storage using your preferred download client.
+
+<Steps>
+  <Step title="Deploy RDT Client">
+    Run RDT Client via Docker, as a Windows service, or as a Linux systemd service. Access the web UI at `http://your-server:6500`.
+  </Step>
+  <Step title="Configure your debrid provider">
+    Enter your API key for Real-Debrid, AllDebrid, Premiumize, TorBox, or DebridLink in Settings. Set your download and mapped paths.
+  </Step>
+  <Step title="Connect Sonarr or Radarr">
+    Add RDT Client as a qBittorrent download client in Sonarr/Radarr, pointing to your server's IP and port 6500.
+  </Step>
+  <Step title="Start downloading">
+    Sonarr and Radarr will automatically route torrents through RDT Client to your debrid service, then download the files locally.
+  </Step>
+</Steps>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="5 debrid providers" icon="server">
+    Works with Real-Debrid, AllDebrid, Premiumize, TorBox, and DebridLink — switch providers without changing your Sonarr/Radarr setup.
+  </Card>
+  <Card title="qBittorrent API emulation" icon="code">
+    Drop-in replacement for qBittorrent in any app that supports it — Sonarr, Radarr, Couchpotato, and more.
+  </Card>
+  <Card title="Multiple download clients" icon="download">
+    Choose from Bezzad (built-in), Aria2c, Symlink (for rclone mounts), or Synology DownloadStation.
+  </Card>
+  <Card title="Usenet / NZB support" icon="newspaper">
+    Add NZB files and links for Usenet downloads through TorBox (additional provider support planned).
+  </Card>
+  <Card title="Automatic unpacking" icon="box-open">
+    Compressed archives are automatically extracted after download completes — no manual intervention needed.
+  </Card>
+  <Card title="File filtering" icon="filter">
+    Use include and exclude regex patterns to download only the files you want from multi-file torrents.
+  </Card>
+</CardGroup>
+
+## Supported debrid providers
+
+| Provider | Torrents | Usenet | Symlink |
+|----------|----------|--------|---------|
+| Real-Debrid | ✓ | — | ✓ |
+| AllDebrid | ✓ | — | ✓ |
+| Premiumize | ✓ | — | — |
+| TorBox | ✓ | ✓ | ✓ |
+| DebridLink | ✓ | — | — |
+
+<Note>
+  You need an active premium subscription with at least one debrid provider to use RDT Client. The client itself is free and open source.
+</Note>

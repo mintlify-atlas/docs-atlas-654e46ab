@@ -1,0 +1,119 @@
+---
+title: "Deploy RDT Client with Docker or Docker Compose"
+description: "Learn how to run RDT Client using Docker Compose or docker run in under five minutes, with volume mapping, port configuration, and environment variables."
+---
+
+Docker is the recommended way to deploy RDT Client. The official image follows the [linuxserver.io](https://linuxserver.io) pattern, using s6-overlay to manage the application as a service inside the container. It handles permission setup automatically and supports multi-arch builds for x86-64, arm64, and armhf hosts.
+
+<Steps>
+  <Step title="Choose your deployment method">
+    Pick Docker Compose (recommended for most setups) or a plain `docker run` command. Both produce an identical container — Compose just makes it easier to manage over time.
+
+    <CodeGroup>
+
+    ```yaml docker-compose.yml
+    ---
+    version: '3.3'
+    services:
+      rdtclient:
+        image: rogerfar/rdtclient
+        container_name: rdtclient
+        environment:
+          - PUID=1000
+          - PGID=1000
+          - TZ=Europe/London
+        volumes:
+          - <path to data>:/data/db
+          - <path to downloads>:/data/downloads
+        logging:
+          driver: json-file
+          options:
+            max-size: 10m
+        ports:
+          - 6500:6500
+        restart: unless-stopped
+    ```
+
+    ```bash docker run
+    docker run -d \
+      --name=rdtclient \
+      -e PUID=1000 \
+      -e PGID=1000 \
+      -e TZ=Europe/London \
+      -p 6500:6500 \
+      -v <path to data>:/data/db \
+      -v <path/to/downloads>:/data/downloads \
+      --restart unless-stopped \
+      rogerfar/rdtclient
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Set your volume paths">
+    Replace `<path to data>` and `<path to downloads>` with real directories on your host. For example:
+
+    ```bash
+    /home/youruser/rdtclient/db:/data/db
+    /home/youruser/downloads:/data/downloads
+    ```
+
+    Make sure these directories exist and are owned by the user whose PUID/PGID you set.
+  </Step>
+
+  <Step title="Set PUID, PGID, and timezone">
+    Update `PUID`, `PGID`, and `TZ` to match your environment. See the parameters table below for details.
+
+    <Tip>
+      Run `id username` to find your user's PUID and PGID:
+
+      ```bash
+      $ id username
+        uid=1000(dockeruser) gid=1000(dockergroup) groups=1000(dockergroup)
+      ```
+    </Tip>
+  </Step>
+
+  <Step title="Start the container">
+    With Docker Compose:
+
+    ```bash
+    docker compose up -d
+    ```
+
+    With docker CLI, run the `docker run` command from step 1. The container starts in the background and restarts automatically unless you stop it manually.
+  </Step>
+
+  <Step title="Open the web UI">
+    Browse to `http://<your-server-ip>:6500`. The first credentials you enter become your login — see [First login](/configuration/first-login) to complete setup.
+  </Step>
+</Steps>
+
+## Parameters
+
+| Parameter | Function |
+|-----------|----------|
+| `-p 6500` | Exposes the web UI on port 6500 of the host. |
+| `-e PUID=1000` | User ID the application runs as inside the container. |
+| `-e PGID=1000` | Group ID the application runs as inside the container. |
+| `-e TZ=Europe/London` | Container timezone. Use a valid [tz database name](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones). |
+| `-v /data/db` | Persistent storage for the database and log files. |
+| `-v /data/downloads` | Where downloaded files are written on the host. |
+
+<Note>
+  When using volume mounts, permission errors between the host OS and container are common. Setting `PUID` and `PGID` to match the owner of your host volume directories avoids these issues entirely. Run `id username` to find the correct values for your system user.
+</Note>
+
+## Multi-arch support
+
+Pulling `rogerfar/rdtclient` automatically selects the correct image for your platform via Docker's manifest list. You can also pull a specific architecture by tag:
+
+| Architecture | Tag |
+|:------------:|-----|
+| x86-64 | `amd64-latest` |
+| arm64 | `arm64v8-latest` |
+| armhf | `arm32v7-latest` |
+
+## Next steps
+
+Once the container is running, continue to [First login](/configuration/first-login) to create your account and connect your debrid provider.

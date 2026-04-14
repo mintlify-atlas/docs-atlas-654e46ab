@@ -1,0 +1,92 @@
+---
+title: "RDT Client API Overview: Base URLs, Methods, and Errors"
+description: "RDT Client exposes a REST API on port 6500 for managing torrents, settings, and downloads programmatically — base URLs, request format, and error codes."
+---
+
+RDT Client exposes two complementary APIs on the same port. The native REST API (`/Api/`) gives you full access to every RDT Client feature, while the qBittorrent-compatible API (`/api/v2/`) lets any app that speaks qBittorrent — Sonarr, Radarr, and others — connect without any custom integration.
+
+## Base URL
+
+All requests go to your server on port 6500 (the default, configurable via the `Port` setting in `appsettings.json`):
+
+```
+http://your-server:6500
+```
+
+## API namespaces
+
+| Namespace | Base path | Purpose |
+|-----------|-----------|---------|
+| Native API | `/Api/` | Full feature set — torrents, settings, authentication, downloads |
+| qBittorrent API | `/api/v2/` | Compatible with any qBittorrent 4+ client |
+
+### Native API (`/Api/`)
+
+The native API is the primary interface for programmatic access to RDT Client. It covers every feature exposed by the web UI.
+
+| Group | Base path | Description |
+|-------|-----------|-------------|
+| Authentication | `/Api/Authentication/` | Login, logout, user management |
+| Torrents | `/Api/Torrents/` | Add, list, delete, retry torrents and downloads |
+| Settings | `/Api/Settings/` | Read and update application settings |
+
+### qBittorrent API (`/api/v2/`)
+
+The qBittorrent-compatible API implements the [qBittorrent 4.1 WebUI API](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-(qBittorrent-4.1)). Use this endpoint when connecting Sonarr, Radarr, or any other app that supports qBittorrent as a download client. It is also accessible at `/qbittorrent/api/v2/`.
+
+| Group | Base path | Description |
+|-------|-----------|-------------|
+| Auth | `/api/v2/auth/` | Login and logout |
+| App | `/api/v2/app/` | Version, preferences, build info |
+| Torrents | `/api/v2/torrents/` | List, add, delete, categorize torrents |
+| Sync | `/api/v2/sync/` | Main data sync |
+| Transfer | `/api/v2/transfer/` | Transfer statistics |
+
+## Request and response format
+
+**Native API:** Request bodies use `application/json`. File upload endpoints (`/Api/Torrents/UploadFile`, `/Api/Torrents/UploadNzbFile`) use `multipart/form-data` with the torrent metadata sent as a JSON field within the form.
+
+**qBittorrent API:** Follows the qBittorrent convention — most endpoints accept either query parameters (GET) or `application/x-www-form-urlencoded` form data (POST). File uploads use `multipart/form-data`.
+
+All successful responses from the native API return JSON. The qBittorrent API returns plain text (`Ok.` / `Fails.`) for authentication endpoints to match client expectations.
+
+## HTTP methods
+
+| Method | Usage |
+|--------|-------|
+| `GET` | Retrieve resources and status |
+| `POST` | Create resources, trigger actions, file uploads |
+| `PUT` | Update existing resources (e.g., torrent settings) |
+
+## Error handling
+
+RDT Client uses standard HTTP status codes:
+
+| Code | Meaning |
+|------|---------|
+| `200 OK` | Request succeeded |
+| `400 Bad Request` | Missing or invalid parameters — response body contains a description |
+| `401 Unauthorized` | Not authenticated |
+| `402 Payment Required` | Initial setup required (no user account exists yet) |
+| `403 Forbidden` | Authenticated but not authorized |
+| `404 Not Found` | Resource not found |
+
+Error responses from the native API include a plain-text or JSON body describing the problem.
+
+## Rate limiting
+
+RDT Client coordinates debrid API calls internally to avoid hitting provider rate limits. You can query the current rate limit status at any time:
+
+```
+GET /Api/Torrents/RateLimitStatus
+```
+
+The response includes `nextDequeueTime` (the earliest time the next request will be sent) and `secondsRemaining`.
+
+## Authentication
+
+Most native API endpoints require an authenticated session. See the [Authentication](/api/authentication) page for how to obtain a session cookie and the available authentication modes.
+
+<Note>
+  The qBittorrent API authentication endpoint (`/api/v2/auth/login`) returns plain text `Ok.` or `Fails.` rather than HTTP status codes, matching the behavior expected by qBittorrent clients.
+</Note>

@@ -1,0 +1,64 @@
+---
+title: "First Login: Set Your Credentials, API Key, and Paths"
+description: "Configure RDT Client after first launch — set your credentials, enter your debrid API key, configure download paths, and save your initial settings."
+---
+
+When RDT Client starts for the first time, there are no pre-existing credentials. The very first username and password you enter are automatically saved and become the permanent login for the application. There is no separate registration step — simply navigate to the web interface and fill in the form to create your account.
+
+<Steps>
+  <Step title="Open the web interface">
+    Browse to [http://127.0.0.1:6500](http://127.0.0.1:6500), or the address and port of your server if you changed the defaults.
+  </Step>
+
+  <Step title="Create your login credentials">
+    Enter a username and password on the login screen. These are the credentials that will be stored permanently for future logins. Choose something secure — RDT Client has no password-reset flow other than deleting the database.
+  </Step>
+
+  <Step title="Enter your debrid provider API key">
+    Click **Settings** in the top navigation bar. Under the **Provider** section, select your debrid provider and paste in your API key.
+
+    For Real-Debrid, you can find your API key at [https://real-debrid.com/apitoken](https://real-debrid.com/apitoken). See [Supported Debrid Providers](/configuration/debrid-providers) for API key locations for all other providers.
+  </Step>
+
+  <Step title="Set the Download path">
+    In the **Download Client** section of Settings, set the **Download path**. This is the path where files are written during the download process.
+
+    - **Docker:** use the container-side path from your volume mapping, typically `/data/downloads`.
+    - **Windows service:** use an absolute path on your host such as `D:\Downloads`.
+  </Step>
+
+  <Step title="Set the Mapped path">
+    Set the **Mapped path** to the destination where downloaded files should end up on your host machine. Applications such as Sonarr and Radarr use this path to locate completed files.
+
+    - **Docker:** this is the host-side path from your volume mapping (e.g. `/mnt/downloads` or `D:\Downloads`).
+    - **Windows service:** this is usually the same as the Download path.
+  </Step>
+
+  <Step title="Save settings">
+    Click **Save** at the bottom of the Settings page. RDT Client will validate the paths and apply the configuration immediately.
+  </Step>
+</Steps>
+
+## Running within a subfolder
+
+By default, RDT Client runs at the root of its address (e.g. `https://rdt.myserver.com/`). If you want to host it under a relative path (e.g. `https://myserver.com/rdt`), set the `BasePath` key in `appsettings.json`:
+
+```json
+{
+  "BasePath": "/rdt"
+}
+```
+
+For Docker environments, set the `BASE_PATH` environment variable instead:
+
+```
+BASE_PATH=/rdt
+```
+
+<Tip>
+  If you forget your login credentials, delete the `rdtclient.db` file from your persistent data path and restart the service. The next login you enter will become the new permanent credentials. By default the database is located at `/data/db/rdtclient.db`.
+</Tip>
+
+## Next steps
+
+Once your initial settings are saved, you are ready to configure your debrid provider in more detail. See [Supported Debrid Providers](/configuration/debrid-providers) for a full list of providers, feature availability, and API key locations.

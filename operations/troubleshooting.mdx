@@ -1,0 +1,193 @@
+---
+title: "Troubleshooting Common RDT Client Problems and Errors"
+description: "Solutions for common RDT Client problems — login failures, path permission errors, CIFS connection issues, download failures, and log file locations."
+---
+
+Most RDT Client problems fall into a small set of categories: authentication, file permissions, downloader misconfiguration, and provider connectivity. The sections below walk through each common issue and how to resolve it.
+
+<AccordionGroup>
+  <Accordion title="Forgot my login credentials">
+    RDT Client stores credentials in its SQLite database file (`rdtclient.db`). There is no password-reset flow — the only way to regain access is to delete the database and restart the service.
+
+    <Warning>
+      Deleting `rdtclient.db` resets **all** settings, not just your login credentials. Your API keys, download paths, download client configuration, and all torrent records will be lost. Back up the file first if you need to preserve any settings.
+    </Warning>
+
+    <Steps>
+      <Step title="Stop the service">
+        Stop the RDT Client service or container before deleting the file.
+
+        ```bash
+        docker stop rdtclient
+        ```
+      </Step>
+      <Step title="Delete the database">
+        Remove `rdtclient.db` from your persistent data path (the directory mapped to `/data/db` in Docker).
+
+        ```bash
+        rm /path/to/data/db/rdtclient.db
+        ```
+      </Step>
+      <Step title="Restart the service">
+        Start the service again. The first credentials you enter on the login page become the new username and password.
+
+        ```bash
+        docker start rdtclient
+        ```
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Where is the log file?">
+    RDT Client writes a log file named `rdtclient.log` to your persistent data path — the same directory mapped to `/data/db` in Docker.
+
+    ### Viewing logs in Docker
+
+    To stream live container logs:
+
+    ```bash
+    docker logs -f rdtclient
+    ```
+
+    To open a shell inside the running container:
+
+    ```bash
+    docker exec -it rdtclient /bin/bash
+    ```
+
+    ### Enabling debug logging
+
+    The default log level records warnings and errors. To capture verbose debug output, set the `LOG_LEVEL` environment variable to `Debug` in your Docker configuration:
+
+    <Tabs>
+      <Tab title="Docker Compose">
+        ```yaml
+        environment:
+          - PUID=1000
+          - PGID=1000
+          - TZ=Europe/London
+          - LOG_LEVEL=Debug
+        ```
+      </Tab>
+      <Tab title="Docker CLI">
+        ```bash
+        docker run -d \
+          --name=rdtclient \
+          -e PUID=1000 \
+          -e PGID=1000 \
+          -e TZ=Europe/London \
+          -e LOG_LEVEL=Debug \
+          -p 6500:6500 \
+          -v /path/to/data:/data/db \
+          -v /path/to/downloads:/data/downloads \
+          --restart unless-stopped \
+          rogerfar/rdtclient
+        ```
+      </Tab>
+    </Tabs>
+
+    <Tip>
+      Switch back to the default log level once you have diagnosed the issue — debug logging produces a large volume of output and can fill your disk on a busy system.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Permission denied / access denied errors">
+    Permission errors most commonly appear as `System.IO.IOException: Permission denied` in the log and "access denied" in the web UI. There are two separate causes.
+
+    ### Mismatched PUID/PGID
+
+    The container runs as the user and group specified by `PUID` and `PGID`. If these values do not match the owner of your host volume directories, the container cannot read or write to them.
+
+    Run the following on your host to find the correct IDs for your user:
+
+    ```bash
+    id username
+    # uid=1000(dockeruser) gid=1000(dockergroup) groups=1000(dockergroup)
+    ```
+
+    Set `PUID` and `PGID` in your Docker configuration to match these values, then recreate the container.
+
+    ### CIFS / Samba mounts
+
+    If your download path is on a CIFS (Samba) network share, .NET's file permission checks fail even when the underlying permissions are correct. This is a [known .NET issue](https://github.com/dotnet/runtime/issues/42790).
+
+    You must add the `nobrl` option to your CIFS mount. A complete working example:
+
+    ```
+    Options=_netdev,credentials=/etc/samba/credentials/600file,rw,uid=SUBUID,gid=SBUGID,nobrl,file_mode=0770,dir_mode=0770,noperm
+    ```
+
+    Without `nobrl`, the byte-range locking calls that .NET makes will be rejected by the CIFS driver, causing every write to fail with a permission error.
+  </Accordion>
+
+  <Accordion title="Downloads not starting / Symlink downloader not working">
+    If torrents reach `Downloading` status but no files appear on disk, or if you are using the Symlink downloader and nothing happens, check the following.
+
+    **Rclone mount not accessible**
+
+    The Symlink downloader requires an rclone mount to be present in the filesystem. If the mount path cannot be found, RDT Client will not start any downloads. Verify the mount is active and accessible from inside the container.
+
+    **Post Download Action set to "Remove from Provider"**
+
+    The Symlink downloader creates symlinks that point into the rclone mount. If the torrent is removed from the provider after download, the rclone-mounted files disappear and the symlinks break.
+
+    Make sure **Post Download Action** (Finished Action) is **not** set to `RemoveRealDebrid` or `RemoveAllTorrents` when using the Symlink downloader.
+
+    **Rclone mount path not set correctly**
+
+    The **Rclone mount path** setting must point to the root of the provider's torrent directory inside your mount, for example:
+
+    ```
+    /PATH_TO_YOUR_RCLONE_MOUNT/torrents/
+    ```
+
+    **Increase automatic retry count**
+
+    Symlink resolution can occasionally fail on the first attempt if the rclone mount is slow to populate. Set **Automatic retry downloads** to a value greater than 3 in Settings.
+  </Accordion>
+
+  <Accordion title="Progress/ETA not accurate in Sonarr or Radarr">
+    This is expected behavior. RDT Client reports an approximate progress percentage to Sonarr and Radarr via the qBittorrent API emulation layer. The ETA displayed in Sonarr's or Radarr's Activity tab will not reflect actual download speed.
+
+    <Info>
+      Despite the inaccurate progress display, Sonarr and Radarr will correctly detect when the torrent is complete and proceed to import the files.
+    </Info>
+  </Accordion>
+
+  <Accordion title="Aria2c connection failing">
+    If RDT Client cannot connect to your Aria2c instance, check the following:
+
+    **URL format**
+
+    The Aria2c URL must end with `/jsonrpc`. A correct URL looks like:
+
+    ```
+    http://192.168.10.2:6800/jsonrpc
+    ```
+
+    A URL ending in just the port number (e.g. `http://192.168.10.2:6800`) will not work.
+
+    **Test the connection**
+
+    Use the **Test Aria2c Connection** button in **Settings** → **Download Client** to verify connectivity before saving. The test result will tell you whether RDT Client can reach the Aria2c RPC endpoint.
+
+    **Secret**
+
+    If your Aria2c instance requires an RPC secret, make sure the **Secret** field in RDT Client matches the `--rpc-secret` value you passed to Aria2c.
+  </Accordion>
+</AccordionGroup>
+
+## Debug logging for diagnosis
+
+When an issue is not immediately obvious, enable debug logging (see "Where is the log file?" above) and reproduce the problem. The debug log records every API call to your debrid provider, every download attempt, and internal state transitions — making it much easier to pinpoint what went wrong.
+
+## Reporting an issue
+
+If none of the above resolves your problem, open an issue on GitHub and include:
+
+- Your RDT Client version (visible in the web UI footer)
+- Your debrid provider
+- Your download client (Bezzad, Aria2c, Symlink, etc.)
+- Relevant log output with debug logging enabled
+
+[Open an issue on GitHub](https://github.com/rogerfar/rdt-client/issues)

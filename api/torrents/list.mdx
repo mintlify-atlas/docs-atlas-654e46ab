@@ -1,0 +1,316 @@
+---
+title: "GET /Api/Torrents — List and Retrieve Torrents"
+description: "Retrieve all torrents or a single torrent by ID from RDT Client. Returns torrent metadata, file list, download progress, and per-file download stats."
+---
+
+These endpoints return the full state of torrents tracked by RDT Client, including debrid provider metadata, download progress for each file, and any errors encountered during processing. All endpoints require an authenticated session.
+
+## GET /Api/Torrents
+
+Returns all torrents currently tracked by RDT Client.
+
+**Authentication:** Required
+
+**Response:** `200 OK` — array of `TorrentDto` objects
+
+```bash
+curl -X GET http://your-server:6500/Api/Torrents \
+  -H "Cookie: your-session-cookie"
+```
+
+### Response fields
+
+<ResponseField name="torrentId" type="string (guid)" required>
+  Unique identifier for the torrent in the RDT Client database.
+</ResponseField>
+
+<ResponseField name="hash" type="string" required>
+  Info hash of the torrent.
+</ResponseField>
+
+<ResponseField name="category" type="string">
+  Category label assigned to this torrent, used to route downloads to category-specific directories.
+</ResponseField>
+
+<ResponseField name="rdId" type="string">
+  Torrent ID assigned by the debrid provider.
+</ResponseField>
+
+<ResponseField name="rdName" type="string">
+  Display name of the torrent as reported by the debrid provider.
+</ResponseField>
+
+<ResponseField name="rdSize" type="integer (int64)">
+  Total size of the torrent in bytes as reported by the debrid provider.
+</ResponseField>
+
+<ResponseField name="rdProgress" type="integer (int64)">
+  Download progress at the debrid provider, expressed as a percentage (0–100).
+</ResponseField>
+
+<ResponseField name="rdStatus" type="TorrentStatus">
+  Parsed status value from the debrid provider.
+</ResponseField>
+
+<ResponseField name="rdStatusRaw" type="string">
+  Raw status string returned by the debrid provider.
+</ResponseField>
+
+<ResponseField name="rdAdded" type="string (ISO 8601)">
+  Timestamp when the torrent was added to the debrid provider.
+</ResponseField>
+
+<ResponseField name="rdEnded" type="string (ISO 8601)">
+  Timestamp when the debrid provider finished processing the torrent.
+</ResponseField>
+
+<ResponseField name="rdSpeed" type="integer (int64)">
+  Current download speed at the debrid provider in bytes per second.
+</ResponseField>
+
+<ResponseField name="rdSeeders" type="integer (int64)">
+  Number of seeders reported by the debrid provider.
+</ResponseField>
+
+<ResponseField name="rdHost" type="string">
+  Debrid host handling this torrent.
+</ResponseField>
+
+<ResponseField name="rdSplit" type="integer (int64)">
+  Split value used by the debrid provider.
+</ResponseField>
+
+<ResponseField name="added" type="string (ISO 8601)" required>
+  Timestamp when the torrent was added to RDT Client.
+</ResponseField>
+
+<ResponseField name="filesSelected" type="string (ISO 8601)">
+  Timestamp when files were selected for download, or `null` if file selection has not occurred.
+</ResponseField>
+
+<ResponseField name="completed" type="string (ISO 8601)">
+  Timestamp when all downloads for this torrent completed, or `null` if still in progress.
+</ResponseField>
+
+<ResponseField name="downloadAction" type="integer">
+  How files are selected for download. Values: `0` = Download All Files, `1` = Download Available Files Only, `2` = Manually Select Files.
+</ResponseField>
+
+<ResponseField name="finishedAction" type="integer">
+  Action to take when the torrent finishes. Values: `0` = No Action, `1` = Remove from Client and Provider, `2` = Remove from Provider, `3` = Remove from Client.
+</ResponseField>
+
+<ResponseField name="finishedActionDelay" type="integer">
+  Delay in minutes before the `finishedAction` is executed after download completes.
+</ResponseField>
+
+<ResponseField name="hostDownloadAction" type="integer">
+  Whether to download files to the host machine. Values: `0` = Download All Files to Host, `1` = Do Not Download to Host.
+</ResponseField>
+
+<ResponseField name="downloadMinSize" type="integer">
+  Minimum file size in megabytes to download. Files smaller than this value are skipped.
+</ResponseField>
+
+<ResponseField name="includeRegex" type="string">
+  Regular expression pattern — only files whose names match this pattern are downloaded.
+</ResponseField>
+
+<ResponseField name="excludeRegex" type="string">
+  Regular expression pattern — files whose names match this pattern are skipped.
+</ResponseField>
+
+<ResponseField name="downloadClient" type="integer">
+  Download client used to fetch files to the host. Values: `0` = Bezzad, `1` = Aria2c, `2` = Symlink, `3` = Synology DownloadStation.
+</ResponseField>
+
+<ResponseField name="downloadRetryAttempts" type="integer">
+  Maximum number of times a failed file download is retried.
+</ResponseField>
+
+<ResponseField name="torrentRetryAttempts" type="integer">
+  Maximum number of times the full torrent process is retried on failure.
+</ResponseField>
+
+<ResponseField name="deleteOnError" type="integer">
+  If non-zero, the torrent is automatically deleted after it has been in an error state for this many minutes. `0` disables automatic deletion.
+</ResponseField>
+
+<ResponseField name="lifetime" type="integer">
+  Maximum number of minutes to keep the torrent before it is marked as errored. `0` means no limit.
+</ResponseField>
+
+<ResponseField name="priority" type="integer">
+  Processing priority for this torrent.
+</ResponseField>
+
+<ResponseField name="retryCount" type="integer">
+  Number of retry attempts that have occurred so far.
+</ResponseField>
+
+<ResponseField name="isFile" type="boolean">
+  `true` if this torrent was added via a `.torrent` file upload rather than a magnet link.
+</ResponseField>
+
+<ResponseField name="type" type="DownloadType">
+  The type of download (torrent or NZB).
+</ResponseField>
+
+<ResponseField name="error" type="string">
+  Error message from the last failed processing attempt, or `null` if there is no error.
+</ResponseField>
+
+<ResponseField name="files" type="DebridClientFile[]">
+  List of files available in the torrent as reported by the debrid provider.
+</ResponseField>
+
+<ResponseField name="downloads" type="DownloadDto[]">
+  List of per-file download records. Each entry tracks the download and unpacking lifecycle for a single file.
+
+  <Expandable title="DownloadDto fields">
+    <ResponseField name="downloadId" type="string (guid)">
+      Unique identifier for this download record.
+    </ResponseField>
+
+    <ResponseField name="torrentId" type="string (guid)">
+      ID of the parent torrent.
+    </ResponseField>
+
+    <ResponseField name="path" type="string">
+      Local file path where the file is being downloaded.
+    </ResponseField>
+
+    <ResponseField name="link" type="string">
+      Unrestricted download link from the debrid provider.
+    </ResponseField>
+
+    <ResponseField name="added" type="string (ISO 8601)">
+      Timestamp when this download was created.
+    </ResponseField>
+
+    <ResponseField name="downloadQueued" type="string (ISO 8601)">
+      Timestamp when the download was placed in the local download queue.
+    </ResponseField>
+
+    <ResponseField name="downloadStarted" type="string (ISO 8601)">
+      Timestamp when the local download started.
+    </ResponseField>
+
+    <ResponseField name="downloadFinished" type="string (ISO 8601)">
+      Timestamp when the local download finished.
+    </ResponseField>
+
+    <ResponseField name="unpackingQueued" type="string (ISO 8601)">
+      Timestamp when the file was queued for unpacking.
+    </ResponseField>
+
+    <ResponseField name="unpackingStarted" type="string (ISO 8601)">
+      Timestamp when unpacking started.
+    </ResponseField>
+
+    <ResponseField name="unpackingFinished" type="string (ISO 8601)">
+      Timestamp when unpacking finished.
+    </ResponseField>
+
+    <ResponseField name="completed" type="string (ISO 8601)">
+      Timestamp when the download and any unpacking completed, or `null` if still in progress.
+    </ResponseField>
+
+    <ResponseField name="retryCount" type="integer">
+      Number of download retry attempts so far.
+    </ResponseField>
+
+    <ResponseField name="error" type="string">
+      Error message from the last failed download attempt.
+    </ResponseField>
+
+    <ResponseField name="bytesTotal" type="integer (int64)">
+      Total file size in bytes. Populated at runtime from the active download, not persisted to the database.
+    </ResponseField>
+
+    <ResponseField name="bytesDone" type="integer (int64)">
+      Bytes downloaded so far. Populated at runtime from the active download.
+    </ResponseField>
+
+    <ResponseField name="speed" type="integer (int64)">
+      Current download speed in bytes per second. Populated at runtime from the active download.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## GET /Api/Torrents/Get/\{torrentId\}
+
+Returns a single torrent by its ID.
+
+**Authentication:** Required
+
+**Path parameter:**
+
+<ParamField path="torrentId" type="string (guid)" required>
+  The unique identifier of the torrent to retrieve.
+</ParamField>
+
+**Response:** `200 OK` — a single `TorrentDto` object (same structure as the list endpoint above)
+
+**Error:** `404 Not Found` if no torrent with the given ID exists.
+
+```bash
+curl -X GET http://your-server:6500/Api/Torrents/Get/3fa85f64-5717-4562-b3fc-2c963f66afa6 \
+  -H "Cookie: your-session-cookie"
+```
+
+---
+
+## GET /Api/Torrents/DiskSpaceStatus
+
+Returns the current disk space status used by the automatic pause-on-low-disk feature.
+
+**Authentication:** Required
+
+**Response:** `200 OK`
+
+```bash
+curl -X GET http://your-server:6500/Api/Torrents/DiskSpaceStatus \
+  -H "Cookie: your-session-cookie"
+```
+
+<ResponseField name="isPaused" type="boolean">
+  `true` if new downloads are currently paused because available disk space fell below the configured threshold.
+</ResponseField>
+
+<ResponseField name="availableSpaceGB" type="integer (int64)">
+  Available disk space in gigabytes at the last check.
+</ResponseField>
+
+<ResponseField name="thresholdGB" type="integer">
+  The configured free-space threshold in gigabytes. Downloads pause when available space drops below this value.
+</ResponseField>
+
+<ResponseField name="lastCheckTime" type="string (ISO 8601)">
+  Timestamp of the most recent disk space check.
+</ResponseField>
+
+---
+
+## GET /Api/Torrents/RateLimitStatus
+
+Returns the current debrid API rate limit state. Use this to determine when the next queued request will be sent.
+
+**Authentication:** Required
+
+**Response:** `200 OK`
+
+```bash
+curl -X GET http://your-server:6500/Api/Torrents/RateLimitStatus \
+  -H "Cookie: your-session-cookie"
+```
+
+<ResponseField name="nextDequeueTime" type="string (ISO 8601)">
+  The earliest time the next API request to the debrid provider will be dispatched, or `null` if no requests are currently queued.
+</ResponseField>
+
+<ResponseField name="secondsRemaining" type="number">
+  Seconds until `nextDequeueTime`. Returns `0` when there is no active rate limit delay.
+</ResponseField>

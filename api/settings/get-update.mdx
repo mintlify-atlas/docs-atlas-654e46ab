@@ -1,0 +1,177 @@
+---
+title: "GET and PUT /Api/Settings — Read and Update Settings"
+description: "Retrieve all RDT Client settings as a key-value list or update them in bulk — includes provider, download client, path, and authentication configuration."
+---
+
+The Settings API lets you read every configurable option in RDT Client as a structured list and update them in a single bulk request. Settings cover all areas of the application — debrid provider credentials, download client selection, file paths, and authentication mode.
+
+## GET /Api/Settings
+
+Returns all application settings as an array of `SettingProperty` objects.
+
+**Authentication required:** Yes
+
+```bash
+curl -b cookies.txt http://your-server:6500/Api/Settings
+```
+
+**Response**
+
+Returns `200 OK` with a JSON array. Each element in the array represents one setting:
+
+<ResponseField name="key" type="string">
+  The unique identifier for the setting, such as `DownloadClient:DownloadPath` or `General:ApiKey`.
+</ResponseField>
+
+<ResponseField name="value" type="any">
+  The current value of the setting. The type varies by setting — string, number, or boolean.
+</ResponseField>
+
+<ResponseField name="displayName" type="string">
+  A human-readable label for the setting, used in the web UI.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  A longer explanation of what the setting controls.
+</ResponseField>
+
+<ResponseField name="type" type="string">
+  The data type of the value: `String`, `Int32`, `Boolean`, or `Enum`.
+</ResponseField>
+
+<ResponseField name="enumValues" type="object | null">
+  For `Enum` settings, a map of integer values to their display names. `null` for other types.
+</ResponseField>
+
+**Example response:**
+
+```json
+[
+  {
+    "key": "DownloadClient:DownloadPath",
+    "value": "/data/downloads",
+    "displayName": "Download path",
+    "description": "The path where downloaded files are saved.",
+    "type": "String",
+    "enumValues": null
+  },
+  {
+    "key": "DownloadClient:Client",
+    "value": 0,
+    "displayName": "Download client",
+    "description": "The download client to use.",
+    "type": "Enum",
+    "enumValues": {
+      "0": "Bezzad",
+      "1": "Aria2c",
+      "2": "Symlink"
+    }
+  }
+]
+```
+
+## PUT /Api/Settings
+
+Updates one or more settings in a single request. Send an array of `SettingProperty` objects — only the `key` and `value` fields are required; the rest are ignored.
+
+**Authentication required:** Yes
+
+<ParamField body="key" type="string" required>
+  The unique identifier of the setting to update.
+</ParamField>
+
+<ParamField body="value" type="any" required>
+  The new value for the setting. Must match the expected type for that key.
+</ParamField>
+
+```bash
+curl -b cookies.txt -X PUT http://your-server:6500/Api/Settings \
+  -H "Content-Type: application/json" \
+  -d '[
+    { "key": "DownloadClient:DownloadPath", "value": "/mnt/media/downloads" },
+    { "key": "General:ApiKey", "value": "your-debrid-api-key" }
+  ]'
+```
+
+**Response**
+
+| Status | Meaning |
+|--------|---------|
+| `200 OK` | All settings updated successfully |
+| `400 Bad Request` | Request body was null or malformed |
+
+<Note>
+  Updating settings takes effect immediately for most options. Some changes — such as modifying the port or database path — require a restart to take effect.
+</Note>
+
+## GET /Api/Settings/Profile
+
+Returns account information from the configured debrid provider. Use this endpoint to verify that your API key is valid and to check subscription status.
+
+**Authentication required:** Yes
+
+```bash
+curl -b cookies.txt http://your-server:6500/Api/Settings/Profile
+```
+
+**Response**
+
+<ResponseField name="provider" type="string">
+  The name of the configured debrid provider, such as `RealDebrid` or `AllDebrid`.
+</ResponseField>
+
+<ResponseField name="userName" type="string">
+  The username associated with the debrid account.
+</ResponseField>
+
+<ResponseField name="expiration" type="string | null">
+  ISO 8601 timestamp of when the premium subscription expires. `null` if not applicable.
+</ResponseField>
+
+<ResponseField name="currentVersion" type="string | null">
+  The current installed version of RDT Client.
+</ResponseField>
+
+<ResponseField name="latestVersion" type="string | null">
+  The latest available version of RDT Client, fetched from the update server.
+</ResponseField>
+
+<ResponseField name="isInsecure" type="boolean | null">
+  `true` if the connection to the debrid provider is considered insecure.
+</ResponseField>
+
+<ResponseField name="disableUpdateNotification" type="boolean | null">
+  Whether update notifications are suppressed in the web UI.
+</ResponseField>
+
+**Example response:**
+
+```json
+{
+  "provider": "RealDebrid",
+  "userName": "myuser",
+  "expiration": "2026-01-01T00:00:00+00:00",
+  "currentVersion": "2.0.129",
+  "latestVersion": "2.0.129",
+  "isInsecure": false,
+  "disableUpdateNotification": false
+}
+```
+
+## GET /Api/Settings/Version
+
+Returns the current application version.
+
+**Authentication required:** Yes
+
+```bash
+curl -b cookies.txt http://your-server:6500/Api/Settings/Version
+```
+
+**Example response:**
+
+```json
+{
+  "version": "2.0.129"
+}
+```

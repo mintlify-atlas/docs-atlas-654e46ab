@@ -1,0 +1,175 @@
+---
+title: "Managing Torrents, NZBs, and Downloads in RDT Client"
+description: "Add, monitor, retry, and delete torrents and downloads in RDT Client — including file filtering with regex, category assignment, and status tracking."
+---
+
+RDT Client gives you a central place to add, monitor, and control every torrent and download that flows through your debrid provider. You can add content manually through the web UI, automate it via Sonarr or Radarr using the built-in qBittorrent API, or interact directly with the REST API.
+
+## Adding torrents
+
+You can add a torrent in three ways: paste a magnet link, upload a `.torrent` file, or let a connected application (Sonarr, Radarr, etc.) submit it automatically via the qBittorrent-compatible API.
+
+### Web UI
+
+<Steps>
+  <Step title="Open the web UI">
+    Navigate to `http://your-server:6500` and log in.
+  </Step>
+  <Step title="Click Add torrent">
+    Use the **Add Torrent** button in the top navigation bar.
+  </Step>
+  <Step title="Choose your input method">
+    Paste a **magnet link** or click **Upload file** to select a `.torrent` file from your local machine.
+  </Step>
+  <Step title="Configure per-torrent options">
+    Set the category, download action, finished action, file filters, and any other per-torrent overrides before confirming.
+  </Step>
+</Steps>
+
+### API
+
+You can also add torrents programmatically:
+
+| Endpoint | Description |
+|---|---|
+| `POST /Api/Torrents/UploadMagnet` | Add a torrent by magnet link |
+| `POST /Api/Torrents/UploadFile` | Upload a `.torrent` file |
+
+Both endpoints accept a `Torrent` object alongside the link or file so you can set all per-torrent options in a single request.
+
+## Adding NZB files (Usenet)
+
+NZB/Usenet support is available for providers that support it (currently TorBox). You can add NZBs via the web UI or the API.
+
+### Web UI
+
+Use the **Add NZB** button and upload a `.nzb` file or paste an NZB link.
+
+### API
+
+| Endpoint | Description |
+|---|---|
+| `POST /Api/Torrents/UploadNzbFile` | Upload a `.nzb` file |
+| `POST /Api/Torrents/UploadNzbLink` | Add a Usenet download by NZB link |
+
+## Torrent status lifecycle
+
+Each torrent moves through the following statuses:
+
+| Status | Meaning |
+|---|---|
+| `Queued` | Added to RDT Client, waiting to be sent to the provider |
+| `Processing` | Sent to the debrid provider; waiting for it to become available |
+| `WaitingForFileSelection` | Provider is waiting for you to select files to download |
+| `Downloading` | Files are actively being downloaded to your local machine |
+| `Finished` | All downloads are complete |
+| `Uploading` | Files are being uploaded on the provider side |
+| `Error` | An error occurred; check the torrent row for details |
+
+## Download actions
+
+The **Download Action** controls which files RDT Client selects from the debrid provider:
+
+| Value | Description |
+|---|---|
+| `DownloadAll` | Download all files in the torrent |
+| `DownloadAvailableFiles` | Download only files already cached by the provider |
+| `DownloadManual` | Manually select which files to download |
+
+## Finished actions
+
+The **Finished Action** determines what happens after all files have been downloaded:
+
+| Value | Description |
+|---|---|
+| `None` | No action — torrent stays in RDT Client and on the provider |
+| `RemoveAllTorrents` | Remove torrent from both RDT Client and the provider |
+| `RemoveRealDebrid` | Remove torrent from the provider only |
+| `RemoveClient` | Remove torrent from RDT Client only |
+
+## Host download actions
+
+The **Host Download Action** controls whether files are actually transferred to your local storage:
+
+| Value | Description |
+|---|---|
+| `DownloadAll` | Download all files to the host machine |
+| `DownloadNone` | Do not download any files to the host (useful with Symlink downloader) |
+
+## File filtering with regex
+
+You can limit which files get downloaded from a multi-file torrent using regular expressions. Filters apply per-torrent and are evaluated against each file's filename.
+
+**Include regex** — only files whose names match the pattern will be downloaded:
+
+```
+\.(mkv|mp4|avi)$
+```
+
+**Exclude regex** — files whose names match the pattern will be skipped:
+
+```
+\.(nfo|txt|jpg)$
+```
+
+<Note>
+  If both an include and exclude regex are set, the include regex takes precedence and the exclude regex is ignored.
+</Note>
+
+You can verify your regex before adding a torrent using the `POST /Api/Torrents/VerifyRegex` endpoint, which returns which files would be selected given a magnet link or `.torrent` file.
+
+## Category assignment
+
+Assigning a **category** to a torrent controls the subdirectory it downloads into. If your download path is `/data/downloads` and the category is `sonarr`, files land in `/data/downloads/sonarr`.
+
+When Sonarr or Radarr submits a torrent via the qBittorrent API, it automatically sets the category to match the value configured in the download client settings (typically `sonarr` or `radarr`).
+
+## Retrying a failed torrent
+
+If a torrent enters the `Error` state, you can retry it:
+
+- **Web UI**: Click the **Retry** button on the torrent row.
+- **API**: `POST /Api/Torrents/Retry/{id}`
+
+Retrying resets the retry counter and re-queues the torrent from the beginning.
+
+## Retrying a failed download
+
+Individual file downloads within a torrent can also fail independently. To retry a single download:
+
+- **API**: `POST /Api/Torrents/RetryDownload/{downloadId}`
+
+## Deleting a torrent
+
+When deleting a torrent you control three independent options:
+
+| Option | Effect |
+|---|---|
+| `DeleteData` | Remove the torrent record from RDT Client's database |
+| `DeleteRdTorrent` | Remove the torrent from the debrid provider |
+| `DeleteLocalFiles` | Delete the downloaded files from your local storage |
+
+You can combine these freely — for example, delete from the provider and remove local files while keeping the record in RDT Client for reference.
+
+- **Web UI**: Click the **Delete** button on the torrent row and check the options you want.
+- **API**: `POST /Api/Torrents/Delete/{id}` with a JSON body containing the three boolean flags.
+
+## Disk space monitoring
+
+RDT Client monitors available disk space on your download path. You can query the current status:
+
+```
+GET /Api/Torrents/DiskSpaceStatus
+```
+
+The response includes the available and total space so you can build alerting around it.
+
+## Rate limit status
+
+Debrid providers impose rate limits on API calls. You can check whether RDT Client is currently rate-limited:
+
+```
+GET /Api/Torrents/RateLimitStatus
+```
+
+The response includes `nextDequeueTime` and `secondsRemaining` so you know when the next download will be allowed to start.

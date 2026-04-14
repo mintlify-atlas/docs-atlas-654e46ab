@@ -1,0 +1,160 @@
+---
+title: "RDT Client API Authentication: Login, Cookies, and Modes"
+description: "Learn how to authenticate API requests to RDT Client — using cookie-based sessions from the login endpoint or configuring no-auth mode for local use."
+---
+
+RDT Client uses cookie-based session authentication. After a successful login request, the server sets a `SID` cookie that must be included in all subsequent requests. Two authentication modes are available: username and password for general use, or no authentication for trusted local environments.
+
+## Authentication modes
+
+RDT Client supports two modes, configurable in **Settings > General**:
+
+| Mode | Value | Description |
+|------|-------|-------------|
+| Username + Password | `UserNamePassword` | All API requests require a valid session cookie obtained by logging in |
+| No authentication | `None` | All requests are permitted without credentials — suitable for local or fully trusted networks only |
+
+<Warning>
+  Do not use **No authentication** mode if your RDT Client instance is reachable from untrusted networks. Anyone who can reach port 6500 will have full access to the API.
+</Warning>
+
+## First-time setup
+
+The first username and password you submit to `/Api/Authentication/Create` become the permanent credentials for the instance. This endpoint is only available when no user account exists yet. After initial setup, use `/Api/Authentication/Login` to authenticate.
+
+## Getting a session cookie
+
+### Native API login
+
+Send a POST request with your credentials as JSON. On success, the response sets a `SID` cookie.
+
+<CodeGroup>
+
+```bash curl
+curl -c cookies.txt -X POST http://your-server:6500/Api/Authentication/Login \
+  -H "Content-Type: application/json" \
+  -d '{"userName": "admin", "password": "your-password"}'
+```
+
+```python Python
+import requests
+
+session = requests.Session()
+response = session.post(
+    "http://your-server:6500/Api/Authentication/Login",
+    json={"userName": "admin", "password": "your-password"},
+)
+# session now holds the SID cookie automatically
+```
+
+</CodeGroup>
+
+**Request body parameters:**
+
+<ParamField body="userName" type="string" required>
+  The username for the RDT Client account.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The password for the RDT Client account.
+</ParamField>
+
+**Responses:**
+
+| Status | Meaning |
+|--------|---------|
+| `200 OK` | Login succeeded — `Set-Cookie: SID=...` is included in the response headers |
+| `400 Bad Request` | Missing or empty credentials |
+| `402 Payment Required` | No user account exists yet — use `/Api/Authentication/Create` first |
+
+### qBittorrent API login
+
+The qBittorrent login endpoint accepts credentials as form data and returns plain text to match qBittorrent client expectations.
+
+<CodeGroup>
+
+```bash curl (POST form)
+curl -c cookies.txt -X POST http://your-server:6500/api/v2/auth/login \
+  -d "username=admin&password=your-password"
+```
+
+```bash curl (GET query params)
+curl -c cookies.txt "http://your-server:6500/api/v2/auth/login?username=admin&password=your-password"
+```
+
+</CodeGroup>
+
+<ParamField query="username" type="string">
+  The RDT Client username. Sent as a query parameter (GET) or form field (POST).
+</ParamField>
+
+<ParamField query="password" type="string">
+  The RDT Client password. Sent as a query parameter (GET) or form field (POST).
+</ParamField>
+
+**Responses:** The endpoint returns plain text — `Ok.` on success or `Fails.` on failure — not HTTP status codes. This matches the behavior expected by Sonarr, Radarr, and other qBittorrent clients.
+
+## Using credentials in subsequent requests
+
+Include the `SID` cookie in every request after login. With curl, pass the cookie jar file. With an HTTP client that supports sessions (like Python `requests`), the cookie is sent automatically.
+
+```bash
+# Use the saved cookie jar for an authenticated request
+curl -b cookies.txt http://your-server:6500/Api/Torrents
+```
+
+<Tip>
+  If you are writing a script or integration, use a session object (e.g., `requests.Session()` in Python) so the cookie is managed automatically across all requests.
+</Tip>
+
+## Logging out
+
+<CodeGroup>
+
+```bash Native API
+curl -b cookies.txt -X POST http://your-server:6500/Api/Authentication/Logout
+```
+
+```bash qBittorrent API
+curl -b cookies.txt -X POST http://your-server:6500/api/v2/auth/logout
+```
+
+</CodeGroup>
+
+Both endpoints invalidate the session and clear the cookie. The qBittorrent logout endpoint accepts both GET and POST.
+
+## Updating credentials
+
+Use the update endpoint to change the username or password. You must be authenticated to call this endpoint.
+
+```bash
+curl -b cookies.txt -X POST http://your-server:6500/Api/Authentication/Update \
+  -H "Content-Type: application/json" \
+  -d '{"userName": "new-admin", "password": "new-password"}'
+```
+
+<ParamField body="userName" type="string" required>
+  The new username.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The new password. Minimum 5 characters with at least 3 unique characters required.
+</ParamField>
+
+## Checking authentication status
+
+To check whether the current session is authenticated (useful for polling or health checks):
+
+```bash
+curl -b cookies.txt http://your-server:6500/Api/Authentication/IsLoggedIn
+```
+
+| Status | Meaning |
+|--------|---------|
+| `200 OK` | Authenticated (or auth mode is `None`) |
+| `402 Payment Required` | No user account exists — initial setup required |
+| `403 Forbidden` | Not authenticated |
+
+<Note>
+  Authentication settings can be changed at any time in **Settings > General**. Switching to **No authentication** mode takes effect immediately.
+</Note>

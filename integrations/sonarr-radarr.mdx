@@ -1,0 +1,65 @@
+---
+title: "Connect Sonarr and Radarr via qBittorrent Emulation"
+description: "Configure Sonarr and Radarr to use RDT Client as a qBittorrent download client, routing torrents through your debrid service automatically."
+---
+
+RDT Client emulates the qBittorrent web protocol, so Sonarr and Radarr treat it exactly like a real torrent client. When either app sends a torrent or magnet link, RDT Client forwards it to your debrid provider, downloads the unrestricted files to your server, and reports completion back — all without Sonarr or Radarr knowing the difference.
+
+## Connecting Sonarr or Radarr
+
+<Steps>
+  <Step title="Open Download Client settings">
+    Log in to Sonarr or Radarr and click **Settings** in the top navigation. Then go to the **Download Client** tab and click the **+** button to add a new client.
+  </Step>
+
+  <Step title="Select qBittorrent">
+    From the list of available download clients, click **qBittorrent**.
+  </Step>
+
+  <Step title="Enter the host and port">
+    In the **Host** field, enter the IP address or hostname of the machine running RDT Client. Set **Port** to `6500`.
+  </Step>
+
+  <Step title="Enter your credentials">
+    Enter the **Username** and **Password** you configured when you first set up RDT Client.
+  </Step>
+
+  <Step title="Set the category">
+    Set the **Category** field to match the application you are configuring:
+
+    | Application | Category |
+    |-------------|----------|
+    | Sonarr      | `sonarr` |
+    | Radarr      | `radarr` |
+
+    This category determines the subdirectory where downloaded files are placed. See [How categories work](#how-categories-work) below for details.
+  </Step>
+
+  <Step title="Leave other settings as-is">
+    All other options (URL base, priority, etc.) can be left at their defaults.
+  </Step>
+
+  <Step title="Test and save">
+    Click **Test**. If the connection succeeds, click **Save**. Sonarr or Radarr will now route new grabs through RDT Client automatically.
+  </Step>
+</Steps>
+
+## How categories work
+
+When RDT Client receives a torrent from Sonarr or Radarr, it appends the category name to your configured download path. For example, if your **Download Path** is `C:\Downloads` and the category is `sonarr`, files are saved to `C:\Downloads\sonarr`.
+
+This lets Sonarr and Radarr locate completed downloads using their **Remote Path Mapping** settings, and it keeps content from different applications in separate folders.
+
+## Progress and ETA accuracy
+
+<Note>
+  The progress percentage and ETA displayed in Sonarr's or Radarr's Activity tab will not be accurate. RDT Client reports a blended progress value that combines the debrid provider's processing progress with the local download progress, and the timing estimate is approximate. The torrent will be correctly reported as completed once all files have finished downloading, so post-processing will still trigger as expected.
+</Note>
+
+<Tip>
+  Couchpotato is also supported using the same qBittorrent connection method. Use the same host, port, and credentials — just set the category to something like `couchpotato` to keep its downloads in their own folder.
+</Tip>
+
+<Note>
+  RDT Client emulates **qBittorrent v4.3.2** with **Web API version 2.7**. Most apps that support qBittorrent 4.1+ will work without any extra configuration.
+</Note>

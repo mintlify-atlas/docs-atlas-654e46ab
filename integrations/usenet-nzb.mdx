@@ -1,0 +1,85 @@
+---
+title: "Usenet and NZB Downloads via TorBox in RDT Client"
+description: "Add NZB files and Usenet download links to RDT Client for automatic downloading through TorBox — the only debrid provider with Usenet support."
+---
+
+RDT Client supports Usenet downloads through NZB files and NZB links. This feature is available exclusively through **TorBox**, which is currently the only debrid provider that offers Usenet access. Once an NZB is submitted, TorBox processes it on its servers and RDT Client downloads the resulting files to your machine using whichever download client you have configured.
+
+<Note>
+  NZB support requires an active **TorBox premium subscription**. Make sure your provider is set to **TorBox** in RDT Client's settings before adding NZB downloads.
+</Note>
+
+## Adding NZB downloads
+
+### Web UI
+
+The RDT Client web interface lets you upload NZB files through the same **Add torrent** dialog used for `.torrent` files and magnet links. Open the dialog, switch to the NZB tab (or use the file picker to select a `.nzb` file), and submit. The download will appear in the torrent list immediately.
+
+### API
+
+You can also add NZB downloads programmatically through the RDT Client REST API.
+
+<Tabs>
+  <Tab title="Upload an NZB file">
+    Send the NZB file as `multipart/form-data`. The `torrent` field accepts a JSON object with optional settings such as category, download client overrides, and retry behaviour.
+
+    ```http
+    POST /Api/Torrents/UploadNzbFile
+    Content-Type: multipart/form-data
+
+    file=<nzb file bytes>
+    torrent={"Category":"usenet"}
+    ```
+
+    The filename from the uploaded file is used as the download name if no `RdName` is provided in the `torrent` object.
+  </Tab>
+  <Tab title="Add an NZB link">
+    Send a JSON body with the NZB URL and an optional torrent settings object.
+
+    ```http
+    POST /Api/Torrents/UploadNzbLink
+    Content-Type: application/json
+
+    {
+      "NzbLink": "https://example.com/path/to/file.nzb",
+      "Torrent": {
+        "Category": "usenet"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Both endpoints require authentication and return `200 OK` on success.
+
+## How NZB downloads work
+
+NZB downloads appear in the RDT Client torrent list alongside regular torrent downloads. The same download clients — Bezzad, Aria2c, Symlink, and Synology Download Station — are used to transfer files from TorBox to your local machine after TorBox has finished processing the Usenet post.
+
+Categories work the same way as with torrents: if you set a category of `usenet`, files are saved to `<DownloadPath>/usenet`. This makes it straightforward to point a Usenet indexer app at a dedicated folder.
+
+## SABnzbd API compatibility
+
+RDT Client also implements a subset of the SABnzbd API, which allows some Usenet-aware applications to connect directly. The SABnzbd-compatible endpoint is available at:
+
+```
+/api
+/sabnzbd/api
+```
+
+The following SABnzbd API modes are implemented:
+
+| Mode | Description |
+|---|---|
+| `version` | Returns `4.4.0` |
+| `queue` | Lists active NZB downloads; supports `name=delete` to remove an item |
+| `history` | Lists completed NZB downloads |
+| `get_config` | Returns download path and category configuration |
+| `get_cats` | Returns the list of configured categories |
+| `addurl` | Adds an NZB by URL |
+| `addfile` | Adds an NZB by file upload |
+| `fullstatus` | Returns version and queue combined |
+
+<Note>
+  SABnzbd API modes not listed above return a 404 response. RDT Client logs a warning for unrecognized modes to help with troubleshooting.
+</Note>
